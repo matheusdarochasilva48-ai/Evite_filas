@@ -1,0 +1,16 @@
+.mascarados{
+font: inherit;
+border-radius: 0.25rem;
+border-width: 1.14px;
+border-color: #e4e4e7; 
+padding: 12px;
+font-size: var(--chakra-font-sizes-sm);
+height: 40px;
+background-color: transparent;
+width: 100%;
+}
+
+.mascarados:focus {
+  border-color: #a1a1aa;
+  outline: none;
+}
