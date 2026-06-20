@@ -5,7 +5,7 @@ import Home from "./pages/Home"
 import FormCiptea from "./pages/FormCiptea"
 import FormGirassol from "./pages/FormGirassol"
 import CarteirinhaGerada from "./pages/CarteirinhaGerada"
-import Estudos from "./pages/Estudos"
+{/*import Estudos from "./pages/Estudos"*/}
 
 function App() {
   return (
@@ -16,7 +16,7 @@ function App() {
         <Route path="/FormCiptea" element={<FormCiptea />} />
         <Route path="/FormGirassol" element={<FormGirassol />} />
         <Route path="/carteirinhaGerada" element={<CarteirinhaGerada />} />
-        <Route path="/Estudos" element={<Estudos />} />
+        {/*<Route path="/Estudos" element={<Estudos />} />*/}
       </Routes>
     </BrowserRouter>
   )
