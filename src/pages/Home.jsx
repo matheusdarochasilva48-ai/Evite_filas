@@ -1,6 +1,5 @@
 import {Link} from "react-router-dom"
-import {Box,Stack, Avatar, Menu, Portal, Badge, Tabs, Card, HStack, Image, Flex} from "@chakra-ui/react"
-import { LuFolder, LuSquareCheck, LuUser } from "react-icons/lu"
+import {Box,Stack, Badge, Card, HStack, Image, Flex} from "@chakra-ui/react"
 import {Fragment} from "react"
 
 
@@ -12,49 +11,12 @@ function Home() {
     <Fragment >
 
       
-      
-        <Stack bg="gray.100" flexDirection="row">
-          <Tabs.Root flex="1" defaultValue="members" variant="plain">
-          <Tabs.List bg="bg.muted" rounded="l2" p="1">
-            <Tabs.Trigger value="members">
-              <LuUser />
-              Conta
-            </Tabs.Trigger>
-            <Tabs.Trigger value="projects">
-              <LuFolder />
-              Pedidos
-            </Tabs.Trigger>
-            <Tabs.Trigger value="tasks">
-              <LuSquareCheck />
-              Configurações
-            </Tabs.Trigger>
-            <Tabs.Indicator rounded="l2" />
-          </Tabs.List>
-              </Tabs.Root>
-        
-        
-            <Menu.Root flex="1" positioning={{ placement: "right-end" }}>
-              <Menu.Trigger rounded="full" focusRing="outside">
-                <Avatar.Root size="sm">
-                  <Avatar.Fallback name="Segun Adebayo" />
-                  <Avatar.Image src="https://bit.ly/sage-adebayo" />
-                </Avatar.Root>
-              </Menu.Trigger>
-
-              <Portal>
-                <Menu.Positioner>
-                  <Menu.Content>
-                    <Menu.Item value="account">Minha conta</Menu.Item>
-                    <Menu.Item value="settings">Meus pedidos</Menu.Item>
-                    <Menu.Item value="logout">Sair</Menu.Item>
-                  </Menu.Content>
-                </Menu.Positioner>
-              </Portal>
-            </Menu.Root>
-        
+    
+        <Stack  flexDirection="row">
+          
         </Stack>
         
-          <Flex bg="gray.100" padding={10}>
+          <Flex padding={10}>
             <Flex w="100vw" h="100vh" justifyContent="left" alignItems="left" gap="5">
             <Link to="/FormGirassol" flex={1} display="block">
               <Card.Root width="xl" height="md">

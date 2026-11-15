@@ -9,16 +9,18 @@ import CarteirinhaGerada from "./pages/CarteirinhaGerada"
 
 function App() {
   return (
+
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Login />} />
-        <Route path="/home" element={<Home />} />
+        <Route path="/Home" element={<Home />} />
         <Route path="/FormCiptea" element={<FormCiptea />} />
         <Route path="/FormGirassol" element={<FormGirassol />} />
         <Route path="/carteirinhaGerada" element={<CarteirinhaGerada />} />
         {/*<Route path="/Estudos" element={<Estudos />} />*/}
       </Routes>
     </BrowserRouter>
+    
   )
 }
 

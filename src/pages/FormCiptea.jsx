@@ -8,10 +8,9 @@ function FormCiptea() {
     
 
     const banner = (
-    <Stack w="100%" h="140px">
+    <Stack h="140px">
         <Avatar.Root size="full" shape="rounded">
             <Avatar.Image src="src/assets/banner ciptea.png" />
-            <Avatar.Fallback name="Nue Camp" />
         </Avatar.Root>
     </Stack>
     )
@@ -19,13 +18,15 @@ function FormCiptea() {
     const carteirinhaFrente = (
         <Image      
         src="src/assets/Ciptea frente.png"
+        w="250px"
          />
     )
 
     const carteirinhaVerso = (
-            <Image      
-            src="src/assets/Ciptea verso.png"
-             />
+        <Image      
+        src="src/assets/Ciptea verso.png"
+        w="250px"   
+         />
         ) 
 
   return <FormularioBase 
