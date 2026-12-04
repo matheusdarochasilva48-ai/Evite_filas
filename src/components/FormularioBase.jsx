@@ -12,6 +12,9 @@ import { RiServiceLine } from "react-icons/ri";
 import { HiDotsCircleHorizontal } from "react-icons/hi";
 import { FaIdCard } from "react-icons/fa";
 import { ImHome } from "react-icons/im";
+import { enviarSolicitacao } from "../lib/solicitacoes"
+import { normalizarTelefoneBrasil } from "../lib/telefone"
+import { POLOS_RETIRADA } from "../lib/polosRetirada"
 
 const items = [
   { value: "1", title: "Pai" },
@@ -56,6 +59,7 @@ const nomesCamposObrigatorios = {
   bairro: "Bairro",
   cidade: "Cidade",
   estado: "Estado",
+  poloRetirada: "Polo de retirada",
   laudo: "Laudo médico",
   foto: "Foto 3x4",
   declaracao: "Declaração de veracidade",
@@ -76,6 +80,12 @@ function FormularioBase({
   const [enderecoEncontrado, setEnderecoEncontrado] = useState(false)
   const [preencherEnderecoManual, setPreencherEnderecoManual] = useState(false)
   const [erroCep, setErroCep] = useState("")
+  const [erroEnvio, setErroEnvio] = useState("")
+  const [enviandoSolicitacao, setEnviandoSolicitacao] = useState(false)
+  const [arquivosSelecionados, setArquivosSelecionados] = useState({
+    laudo: null,
+    foto: null,
+  })
   const [documentosSelecionados, setDocumentosSelecionados] = useState({
     laudo: false,
     foto: false,
@@ -95,6 +105,7 @@ function FormularioBase({
     responsavelOutro: "",
     responsavelNome: "",
     responsavelCpf: "",
+    whatsappContato: "",
     tipoSanguineo: "",
     telefoneEmergencia: "",
     cep: "",
@@ -105,10 +116,15 @@ function FormularioBase({
     bairro: "",
     cidade: "",
     estado: "",
+    poloRetirada: "",
   })
 
   useEffect(() => () => {
     if (fotoPreviewUrlRef.current) URL.revokeObjectURL(fotoPreviewUrlRef.current)
+  }, [])
+
+  useEffect(() => {
+    localStorage.removeItem("ultimaSolicitacao")
   }, [])
 
   useEffect(() => {
@@ -119,7 +135,7 @@ function FormularioBase({
     if (!campo) return
 
     campo.scrollIntoView({ behavior: "smooth", block: "center" })
-    campo.querySelector("input, button, [role='combobox']")?.focus({ preventScroll: true })
+    campo.querySelector("input, select, button, [role='combobox']")?.focus({ preventScroll: true })
   }, [activeStep, campoParaFocar])
 
   const limparErrosValidacao = (...campos) => {
@@ -165,13 +181,14 @@ function FormularioBase({
     setFotoPreviewUrl(url)
     setAjusteFoto({ x: 50, y: 50, zoom: 1 })
     if (foto) limparErrosValidacao("foto")
+    setArquivosSelecionados((atuais) => ({ ...atuais, foto }))
     setDocumentosSelecionados((atuais) => ({
       ...atuais,
       foto: Boolean(foto),
     }))
   }
 
-  const gerarSolicitacao = () => {
+  const gerarSolicitacao = async () => {
     const camposComProblema = []
     const adicionarProblema = (campo, etapa, mensagem) => {
       camposComProblema.push({ campo, etapa, mensagem })
@@ -194,6 +211,16 @@ function FormularioBase({
     validarTexto("responsavelNome", 1, "Informe o nome do responsável.")
     validarTexto("responsavelCpf", 1, "Informe o CPF do responsável.")
     validarTexto("telefoneEmergencia", 1, "Informe o telefone para emergências.")
+    if (
+      formData.whatsappContato &&
+      !normalizarTelefoneBrasil(formData.whatsappContato)
+    ) {
+      adicionarProblema(
+        "whatsappContato",
+        1,
+        "Informe um WhatsApp brasileiro completo com DDD, ou deixe o campo em branco.",
+      )
+    }
     if (formData.responsavelTipo === "Outro") {
       validarTexto("responsavelOutro", 1, "Informe qual é o vínculo do responsável.")
     }
@@ -215,6 +242,7 @@ function FormularioBase({
       validarTexto("cidade", 2, "Informe a cidade.")
       validarTexto("estado", 2, "Informe o estado.")
     }
+    validarTexto("poloRetirada", 2, "Selecione o polo onde deseja retirar a carteirinha.")
 
     if (!documentosSelecionados.laudo) {
       adicionarProblema("laudo", 3, "Selecione o laudo médico.")
@@ -237,20 +265,37 @@ function FormularioBase({
       return
     }
 
-    const solicitacao = {
-      ...formData,
-      filiacao: [
-        formData.filiacaoPai.trim() && `Pai: ${formData.filiacaoPai.trim()}`,
-        formData.filiacaoMae.trim() && `Mãe: ${formData.filiacaoMae.trim()}`,
-      ].filter(Boolean).join("; "),
-      tipoCarteirinha,
-      anexosSelecionados: { ...documentosSelecionados },
-      protocolo: `SM${Date.now()}`,
-      criadoEm: new Date().toISOString(),
-      status: "Solicitacao recebida",
+    setErroEnvio("")
+    setEnviandoSolicitacao(true)
+    try {
+      const solicitacao = await enviarSolicitacao({
+        tipoCarteirinha,
+        dados: {
+          ...formData,
+          preencherEnderecoManual,
+          declaracao,
+        },
+        laudo: arquivosSelecionados.laudo,
+        foto: arquivosSelecionados.foto,
+      })
+      const resumoSolicitacao = {
+        protocolo: solicitacao.protocolo,
+        nome: formData.nome,
+        criadoEm: solicitacao.criadoEm,
+        status: solicitacao.status,
+      }
+      sessionStorage.setItem("ultimaSolicitacao", JSON.stringify(resumoSolicitacao))
+      localStorage.removeItem("ultimaSolicitacao")
+      navigate("/carteirinhaGerada")
+    } catch (erro) {
+      setErroEnvio(
+        erro instanceof Error
+          ? `Não foi possível enviar a solicitação: ${erro.message}`
+          : "Não foi possível enviar a solicitação. Tente novamente.",
+      )
+    } finally {
+      setEnviandoSolicitacao(false)
     }
-    localStorage.setItem("ultimaSolicitacao", JSON.stringify(solicitacao))
-    navigate("/carteirinhaGerada")
   }
   const [ufs, setUfs] = useState([])
   const [cities, setCities] = useState([])
@@ -370,14 +415,8 @@ function FormularioBase({
 </Button> */}
 
     <Flex w="full" minH="100vh" px={{ base: "3", md: "6" }} justifyContent="center" alignItems="flex-start" bg="gray.150">
-      <Stack w="full" maxW="800px" minW="0">
-        <Card.Root w="full" maxW="800px" minW="0">
-            <Card.Header>
-              {banner && banner}              
-              <Card.Description>
-                Preencha o formulário abaixo para gerar sua identificação
-              </Card.Description>
-            </Card.Header>
+      <Stack w="full" maxW="1280px" minW="0">
+        <Card.Root w="full" maxW="1280px" minW="0">
           <Steps.Root
             size="sm"
             step={activeStep}
@@ -385,18 +424,73 @@ function FormularioBase({
             count={4}
           >
             <Card.Body minW="0">
-              <Box h="400px" w="full" minW="0" overflow="auto">
-                <Flex w="full" justifyContent="center" mb="4">
-                  <Steps.List w="fit-content">
+              <Flex
+                w="full"
+                minW="0"
+                direction={{ base: "column", lg: "row" }}
+                gap={{ base: "6", lg: "8" }}
+                align="flex-start"
+              >
+              <Box w={{ base: "full", lg: "auto" }} flex="1" minW="0" display="flex" flexDirection="column">
+                {banner && <Box mb="2">{banner}</Box>}
+                <Card.Description mb="3">
+                  Preencha o formulário abaixo para gerar sua identificação
+                </Card.Description>
+                <Flex w="full" justifyContent="center" mb="2" order="0">
+                  <Box w="full" minW="0">
+                    <Text
+                      display={{ base: "block", sm: "none" }}
+                      textAlign="center"
+                      fontSize="xs"
+                      fontWeight="semibold"
+                      mb="1"
+                    >
+                      Etapa {activeStep + 1} de {steps.length}: {steps[activeStep]?.title}
+                    </Text>
+                    <Steps.List w={{ base: "full", sm: "fit-content" }} minW="0">
                     {steps.map((step, index) => (
-                      <Steps.Item key={index} index={index} title={step.title}>
+                      <Steps.Item key={index} index={index} title={step.title} flex="1" minW="0">
                         <Steps.Indicator/>
-                        <Steps.Title >{step.title}</Steps.Title>
+                        <Steps.Title display={{ base: "none", sm: "block" }}>{step.title}</Steps.Title>
                         <Steps.Separator />
                       </Steps.Item>
                     ))}
-                  </Steps.List>
+                    </Steps.List>
+                  </Box>
                 </Flex>
+                <Flex
+                  w="full"
+                  mt={{ base: "2", md: "0" }}
+                  mb={{ base: "4", md: "2" }}
+                  justifyContent="space-between"
+                  alignItems="center"
+                  order={{ base: 2, md: 1 }}
+                >
+                  <Steps.PrevTrigger asChild>
+                    <Button w={{ base: "120px", sm: "150px" }} size="sm">
+                      Anterior
+                    </Button>
+                  </Steps.PrevTrigger>
+                  <Steps.NextTrigger asChild>
+                    <Button w={{ base: "120px", sm: "150px" }} size="sm">
+                      Próximo
+                    </Button>
+                  </Steps.NextTrigger>
+                </Flex>
+                <Box
+                  w="full"
+                  minW="0"
+                  h={{ base: "50vh", lg: "460px" }}
+                  minH={{ base: "240px", lg: "460px" }}
+                  maxH={{ base: "50vh", lg: "460px" }}
+                  overflowY="auto"
+                  overflowX="hidden"
+                  overscrollBehaviorY="contain"
+                  order={{ base: 1, md: 2 }}
+                >
+                  <Text fontSize="xs" color="gray.600" mb="3">
+                    Role nesta área para ver todos os campos da etapa.
+                  </Text>
                 {Object.keys(errosValidacao).length > 0 && (
                   <Box borderWidth="1px" borderColor="red.300" bg="red.50" borderRadius="md" p="3" mb="4" role="alert">
                     <Text fontSize="sm" fontWeight="semibold" color="red.700">
@@ -642,6 +736,24 @@ function FormularioBase({
                       <Stack w="full">
                         <Field.Root
                           w="full"
+                          data-validation-field="whatsappContato"
+                          invalid={Boolean(errosValidacao.whatsappContato)}
+                        >
+                          <Field.Label>WhatsApp do solicitante ou responsável (opcional)</Field.Label>
+                          <IMaskInput
+                            className="mascarados"
+                            mask="+55 (00) 00000 - 0000"
+                            placeholder="+55 (00) 00000 - 0000"
+                            value={formData.whatsappContato}
+                            onAccept={(valor) => atualizarCampo("whatsappContato", valor)}
+                          />
+                          <Text color="gray.600" fontSize="xs">
+                            Se informado, esse número será usado para entrar no portal e receber o convite. Sem WhatsApp, a equipe fará o atendimento presencialmente.
+                          </Text>
+                          {erroCampo("whatsappContato")}
+                        </Field.Root>
+                        <Field.Root
+                          w="full"
                           data-validation-field="telefoneEmergencia"
                           invalid={Boolean(errosValidacao.telefoneEmergencia)}
                         >
@@ -872,6 +984,30 @@ function FormularioBase({
                           </Stack>
                         </Stack>
                       )}
+                      <Field.Root
+                        w="full"
+                        data-validation-field="poloRetirada"
+                        invalid={Boolean(errosValidacao.poloRetirada)}
+                      >
+                        <Field.Label>Polo de preferência para retirada da carteirinha</Field.Label>
+                        <NativeSelect.Root>
+                          <NativeSelect.Field
+                            name="poloRetirada"
+                            value={formData.poloRetirada}
+                            onChange={(event) => atualizarCampo("poloRetirada", event.target.value)}
+                            required
+                          >
+                            <option value="">Selecione um polo</option>
+                            {POLOS_RETIRADA.map((polo) => (
+                              <option key={polo.value} value={polo.value}>
+                                {polo.label}
+                              </option>
+                            ))}
+                          </NativeSelect.Field>
+                          <NativeSelect.Indicator />
+                        </NativeSelect.Root>
+                        {erroCampo("poloRetirada")}
+                      </Field.Root>
                     </Stack>
                   </Steps.Content>
                   {/* Step 3 — Documentos */}
@@ -893,11 +1029,16 @@ function FormularioBase({
                             <Text fontSize="sm" fontWeight="semibold">Laudo médico</Text>
                             <Text fontSize="xs" color="gray.600">PDF ou imagem</Text>
                             <FileUpload.Root
-                              accept={["application/pdf", "image/*"]}
+                              accept={["application/pdf", "image/jpeg", "image/png", "image/webp"]}
                               w="full"
                               minW="0"
                               onFileChange={(details) => {
-                                const laudoSelecionado = details.acceptedFiles.length > 0
+                                const arquivoLaudo = details.acceptedFiles[0] || null
+                                const laudoSelecionado = Boolean(arquivoLaudo)
+                                setArquivosSelecionados((atuais) => ({
+                                  ...atuais,
+                                  laudo: arquivoLaudo,
+                                }))
                                 setDocumentosSelecionados((atuais) => ({
                                   ...atuais,
                                   laudo: laudoSelecionado,
@@ -928,7 +1069,7 @@ function FormularioBase({
                             <Text fontSize="sm" fontWeight="semibold">Foto 3x4</Text>
                             <Text fontSize="xs" color="gray.600">Imagem</Text>
                             <FileUpload.Root
-                              accept="image/*"
+                              accept={["image/jpeg", "image/png", "image/webp"]}
                               w="full"
                               minW="0"
                               onFileChange={atualizarFotoSelecionada}
@@ -946,7 +1087,7 @@ function FormularioBase({
                         </Box>
                       </Stack>
                       <Text fontSize="xs" color="gray.600">
-                        Neste protótipo, os arquivos ficam apenas selecionados durante o preenchimento; o envio e o armazenamento ainda não estão integrados.
+                        Os anexos serão enviados para armazenamento privado após a configuração do backend.
                       </Text>
                       <Box bg="gray.50" borderRadius="md" p="3">
                         <Stack gap="2">
@@ -991,33 +1132,34 @@ function FormularioBase({
                     </Stack>
                   </Steps.Content>
                   <Steps.CompletedContent>
-                    <Stack h="200px" justify="center" align="center">
+                    <Stack w="full" minW="0" minH="200px" justify="center" align="center">
                       <Button
                         onClick={gerarSolicitacao}
-                        fontSize="40px"
-                        size="2xl"
+                        w={{ base: "full", sm: "auto" }}
+                        maxW="full"
+                        h="auto"
+                        py={{ base: "3", sm: "5" }}
+                        fontSize={{ base: "md", sm: "2xl", lg: "3xl" }}
+                        whiteSpace="normal"
+                        textAlign="center"
                         colorPalette="blue"
                         variant="outline"
+                        loading={enviandoSolicitacao}
+                        disabled={enviandoSolicitacao}
                       >
-                        <FaIdCard />Gerar carteirinha
+                        <FaIdCard />{enviandoSolicitacao ? "Enviando solicitação..." : "Gerar carteirinha"}
                       </Button>
+                      {erroEnvio && (
+                        <Text color="red.600" fontSize="sm" role="alert" textAlign="center">
+                          {erroEnvio}
+                        </Text>
+                      )}
                     </Stack>
                   </Steps.CompletedContent>
                 </Stack>                               
               </Box>
-              <Flex w="full" mt="4" justifyContent="space-between" alignItems="center">
-                <Steps.PrevTrigger asChild>
-                  <Button w={{ base: "120px", sm: "150px" }} size="sm">
-                    Anterior
-                  </Button>
-                </Steps.PrevTrigger>
-                <Steps.NextTrigger asChild>
-                  <Button w={{ base: "120px", sm: "150px" }} size="sm">
-                    Próximo
-                  </Button>
-                </Steps.NextTrigger>
-              </Flex>
-
+              </Box>
+              <Box w={{ base: "full", lg: "280px" }} flexShrink="0" minW="0">
               <CarteirinhaPreview
                 tipo={tipoCarteirinha}
                 frenteSrc={imagemFrente}
@@ -1030,7 +1172,8 @@ function FormularioBase({
                   ...alteracoes,
                 }))}
               />
-              
+              </Box>
+              </Flex>
             </Card.Body>            
           </Steps.Root>          
         </Card.Root>        

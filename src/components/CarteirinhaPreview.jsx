@@ -1,5 +1,5 @@
 import { Box, Button, Image, Stack, Text } from "@chakra-ui/react"
-import { useRef } from "react"
+import { useRef, useState } from "react"
 import "./carteirinha-preview.css"
 
 function limitar(valor, minimo, maximo) {
@@ -35,6 +35,8 @@ function CardFace({
   mostrarFoto = false,
   mostrarQrPendente = false,
   campos,
+  className = "",
+  ariaHidden = false,
 }) {
   const ponteirosAtivos = useRef(new Map())
   const arrastoAnterior = useRef(null)
@@ -100,9 +102,10 @@ function CardFace({
 
   return (
     <Box
-      className="carteirinha-preview-face"
+      className={`carteirinha-preview-face ${className}`}
       onContextMenu={(event) => event.preventDefault()}
       aria-label={`Pré-visualização: ${alt}`}
+      aria-hidden={ariaHidden}
     >
       <Image className="carteirinha-preview-art" src={src} alt={alt} draggable={false} />
       {mostrarFoto && (fotoSrc ? (
@@ -147,10 +150,13 @@ function CardFace({
           {campo.valor}
         </Box>
       ))}
-      <Box className="carteirinha-preview-watermark carteirinha-preview-watermark-top">
-        PRÉVIA — NÃO OFICIAL
+      <Box className="carteirinha-preview-watermark-layer" aria-hidden="true">
+        {Array.from({ length: 5 }, (_, index) => (
+          <Box className="carteirinha-preview-watermark" key={index}>
+            PRÉVIA — NÃO OFICIAL • PRÉVIA — NÃO OFICIAL
+          </Box>
+        ))}
       </Box>
-      <Box className="carteirinha-preview-watermark">PRÉVIA — NÃO OFICIAL</Box>
     </Box>
   )
 }
@@ -164,6 +170,7 @@ function CarteirinhaPreview({
   ajusteFoto,
   onAjusteFotoChange,
 }) {
+  const [ladoVisivel, setLadoVisivel] = useState("frente")
   const localNascimento = [dados.naturalidadeCidade, dados.naturalidadeUf]
     .filter(Boolean)
     .join(" - ") || "Naturalidade"
@@ -195,79 +202,68 @@ function CarteirinhaPreview({
   return (
     <Box className="carteirinha-preview-section">
       <Text fontWeight="semibold" mb="1">Pré-visualização para conferência</Text>
-      <Text fontSize="sm" color="gray.600" mb="4">
-        Confira os dados nos campos da arte. A versão oficial será impressa somente pela Secretaria após a análise.
-      </Text>
-      <Stack direction={{ base: "column", sm: "row" }} gap="4" align="start">
-        <Stack gap="2">
-          <Text fontSize="sm" fontWeight="medium">Frente</Text>
-          <CardFace
-            src={frenteSrc}
-            alt="Frente da carteirinha"
-            fotoSrc={fotoSrc}
-            ajusteFoto={ajusteFoto}
-            onAjusteFotoChange={onAjusteFotoChange}
-            mostrarFoto
-            campos={camposFrente}
-          />
-          {fotoSrc && (
-            <Stack gap="2" w="216px" maxW="100%" aria-label="Ajustes da foto">
-              <Text fontSize="sm" fontWeight="medium">
-                Arraste a foto para reposicioná-la; em telas sensíveis ao toque, use dois dedos para aproximar.
-              </Text>
-              <label className="carteirinha-photo-adjustment">
-                <span>Zoom: {ajusteFoto.zoom.toFixed(1)}x</span>
-                <input
-                  type="range"
-                  min="1"
-                  max="3"
-                  step="0.1"
-                  value={ajusteFoto.zoom}
-                  onChange={(event) => onAjusteFotoChange({ zoom: Number(event.target.value) })}
-                  aria-label="Zoom da foto"
-                />
-              </label>
-              <label className="carteirinha-photo-adjustment">
-                <span>Posição horizontal</span>
-                <input
-                  type="range"
-                  min="0"
-                  max="100"
-                  value={ajusteFoto.x}
-                  onChange={(event) => onAjusteFotoChange({ x: Number(event.target.value) })}
-                  aria-label="Posição horizontal da foto"
-                />
-              </label>
-              <label className="carteirinha-photo-adjustment">
-                <span>Posição vertical</span>
-                <input
-                  type="range"
-                  min="0"
-                  max="100"
-                  value={ajusteFoto.y}
-                  onChange={(event) => onAjusteFotoChange({ y: Number(event.target.value) })}
-                  aria-label="Posição vertical da foto"
-                />
-              </label>
-              <Button
-                size="xs"
-                variant="outline"
-                onClick={() => onAjusteFotoChange({ x: 50, y: 50, zoom: 1 })}
-              >
-                Centralizar foto
-              </Button>
-            </Stack>
-          )}
-        </Stack>
-        <Stack gap="2">
-          <Text fontSize="sm" fontWeight="medium">Verso</Text>
-          <CardFace
-            src={versoSrc}
-            alt="Verso da carteirinha"
-            mostrarQrPendente
-            campos={camposVerso}
-          />
-        </Stack>
+      <Stack gap="2" align="start">
+        <Text fontSize="sm" fontWeight="medium">
+          {ladoVisivel === "frente" ? "Frente" : "Verso"}
+        </Text>
+        <Box
+          className="carteirinha-preview-flip-container"
+          role="group"
+          aria-label={`Pré-visualização da carteirinha: ${ladoVisivel}`}
+        >
+          <Box
+            className={`carteirinha-preview-flip-inner${ladoVisivel === "verso" ? " is-flipped" : ""}`}
+          >
+            <CardFace
+              className="carteirinha-preview-flip-side carteirinha-preview-flip-front"
+              src={frenteSrc}
+              alt="Frente da carteirinha"
+              fotoSrc={fotoSrc}
+              ajusteFoto={ajusteFoto}
+              onAjusteFotoChange={onAjusteFotoChange}
+              mostrarFoto
+              campos={camposFrente}
+              ariaHidden={ladoVisivel !== "frente"}
+            />
+            <CardFace
+              className="carteirinha-preview-flip-side carteirinha-preview-flip-back"
+              src={versoSrc}
+              alt="Verso da carteirinha"
+              mostrarQrPendente
+              campos={camposVerso}
+              ariaHidden={ladoVisivel !== "verso"}
+            />
+          </Box>
+        </Box>
+        <Button
+          w="216px"
+          maxW="100%"
+          size="sm"
+          variant="outline"
+          onClick={() => setLadoVisivel((lado) => lado === "frente" ? "verso" : "frente")}
+          aria-label={`Virar para ${ladoVisivel === "frente" ? "o verso" : "a frente"}`}
+        >
+          Ver {ladoVisivel === "frente" ? "verso" : "frente"}
+        </Button>
+        {ladoVisivel === "frente" && fotoSrc && (
+          <Stack gap="2" w="216px" maxW="100%" aria-label="Ajustes da foto">
+            <Text fontSize="sm" fontWeight="medium">
+              Arraste a foto com o mouse para ajustar a posição. Na tela sensível ao toque, arraste com um dedo e use dois dedos para aproximar.
+            </Text>
+            <label className="carteirinha-photo-adjustment">
+              <span>Zoom: {ajusteFoto.zoom.toFixed(1)}x</span>
+              <input
+                type="range"
+                min="1"
+                max="3"
+                step="0.1"
+                value={ajusteFoto.zoom}
+                onChange={(event) => onAjusteFotoChange({ zoom: Number(event.target.value) })}
+                aria-label="Zoom da foto"
+              />
+            </label>
+          </Stack>
+        )}
       </Stack>
     </Box>
   )

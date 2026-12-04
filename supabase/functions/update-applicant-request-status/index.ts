@@ -1,0 +1,94 @@
+import { corsHeaders, jsonResponse } from "../_shared/http.ts";
+import { createServiceClient, requireStaff } from "../_shared/auth.ts";
+
+const transicoes: Record<string, string[]> = {
+  recebida: ["em_analise", "recusada"],
+  em_analise: ["aprovada", "recusada"],
+  aprovada: ["emitida"],
+};
+
+Deno.serve(async (request) => {
+  if (request.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+  if (request.method !== "POST") {
+    return jsonResponse({ error: "Método não permitido." }, 405);
+  }
+
+  let supabase;
+  try {
+    supabase = createServiceClient();
+  } catch (error) {
+    console.error("Configuração do Supabase inválida:", error);
+    return jsonResponse({ error: "Serviço indisponível." }, 500);
+  }
+
+  const { response } = await requireStaff(request, supabase);
+  if (response) return response;
+
+  let body: Record<string, unknown>;
+  try {
+    const parsed: unknown = await request.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return jsonResponse({ error: "Dados de atualização inválidos." }, 400);
+    }
+    body = parsed as Record<string, unknown>;
+  } catch {
+    return jsonResponse({ error: "Dados de atualização inválidos." }, 400);
+  }
+
+  const id = typeof body.id === "string" ? body.id : "";
+  const novoStatus = typeof body.status === "string" ? body.status : "";
+  if (
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+      .test(id) ||
+    !Object.values(transicoes).flat().includes(novoStatus)
+  ) {
+    return jsonResponse({ error: "Solicitação ou status inválido." }, 400);
+  }
+
+  const { data: atual, error: leituraError } = await supabase
+    .from("solicitacoes")
+    .select("status")
+    .eq("id", id)
+    .maybeSingle();
+  if (leituraError) {
+    console.error(
+      "Falha ao consultar status da solicitação:",
+      leituraError.code,
+    );
+    return jsonResponse({ error: "Não foi possível atualizar o status." }, 500);
+  }
+  if (!atual) {
+    return jsonResponse({ error: "Solicitação não encontrada." }, 404);
+  }
+  if (!transicoes[atual.status]?.includes(novoStatus)) {
+    return jsonResponse({
+      error: "Essa mudança de status não é permitida.",
+    }, 409);
+  }
+
+  const { data: atualizada, error: updateError } = await supabase
+    .from("solicitacoes")
+    .update({ status: novoStatus })
+    .eq("id", id)
+    .eq("status", atual.status)
+    .select("id, status")
+    .maybeSingle();
+
+  if (updateError) {
+    console.error(
+      "Falha ao atualizar status da solicitação:",
+      updateError.code,
+    );
+    return jsonResponse({ error: "Não foi possível atualizar o status." }, 500);
+  }
+  if (!atualizada) {
+    return jsonResponse({
+      error:
+        "O status foi alterado por outra pessoa. Atualize a lista e tente novamente.",
+    }, 409);
+  }
+
+  return jsonResponse({ id: atualizada.id, status: atualizada.status });
+});

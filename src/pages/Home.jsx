@@ -2,6 +2,8 @@ import {Link} from "react-router-dom"
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { Badge, Box, Button, Card, Dialog, Flex, HStack, Image, Portal, Stack, Text } from "@chakra-ui/react"
+import bannerGirassol from "../assets/Banner girassol.png"
+import bannerCiptea from "../assets/banner ciptea.png"
 
 function Home() {
   const navigate = useNavigate()
@@ -9,16 +11,49 @@ function Home() {
 
   return (
     <>
-      <Flex padding={10}>
-        <Flex w="100%" minH="100vh" justifyContent="center" alignItems="flex-start" gap="5" wrap="wrap">
-          <Link to="/FormGirassol" style={{ flex: "1 1 320px", maxWidth: "560px", textDecoration: "none" }}>
+      <Flex padding={{ base: "4", md: "10" }} direction="column" gap="4">
+        <Flex justifyContent="flex-end">
+          <Button
+            w={{ base: "full", sm: "auto" }}
+            maxW="full"
+            variant="solid"
+            colorPalette="blue"
+            size="lg"
+            fontWeight="bold"
+            boxShadow="sm"
+            whiteSpace="normal"
+            textAlign="center"
+            onClick={() => navigate("/")}
+          >
+            Quero acompanhar minha solicitação
+          </Button>
+        </Flex>
+        <Flex
+          w="100%"
+          minH="100vh"
+          justifyContent="center"
+          alignItems="flex-start"
+          gap="5"
+          wrap="wrap"
+          direction={{ base: "column", md: "row" }}
+        >
+          <Link
+            to="/FormGirassol"
+            style={{ flex: "1 1 320px", width: "100%", minWidth: 0, maxWidth: "560px", textDecoration: "none" }}
+          >
             <Card.Root width="full" minH="md">
-              <Box h="48" overflow="hidden" borderTopLeftRadius="sm" borderTopRightRadius="sm">
+              <Box
+                h={{ base: "auto", md: "48" }}
+                bg="gray.50"
+                overflow="hidden"
+                borderTopLeftRadius="sm"
+                borderTopRightRadius="sm"
+              >
                 <Image
-                  objectFit="cover"
+                  objectFit={{ base: "contain", md: "cover" }}
                   width="100%"
-                  height="100%"
-                  src="src/assets/Banner girassol.png"
+                  height={{ base: "auto", md: "100%" }}
+                  src={bannerGirassol}
                   alt="Girassol"
                 />
               </Box>
@@ -36,7 +71,7 @@ function Home() {
 
           <Link
             to="/FormCiptea"
-            style={{ flex: "1 1 320px", maxWidth: "560px", textDecoration: "none" }}
+            style={{ flex: "1 1 320px", width: "100%", minWidth: 0, maxWidth: "560px", textDecoration: "none" }}
             aria-haspopup="dialog"
             onClick={(event) => {
               event.preventDefault()
@@ -44,12 +79,18 @@ function Home() {
             }}
           >
             <Card.Root width="full" minH="md">
-              <Box h="48" overflow="hidden" borderTopLeftRadius="sm" borderTopRightRadius="sm">
+              <Box
+                h={{ base: "auto", md: "48" }}
+                bg="gray.50"
+                overflow="hidden"
+                borderTopLeftRadius="sm"
+                borderTopRightRadius="sm"
+              >
                 <Image
-                  objectFit="cover"
+                  objectFit={{ base: "contain", md: "cover" }}
                   width="100%"
-                  height="100%"
-                  src="src/assets/banner ciptea.png"
+                  height={{ base: "auto", md: "100%" }}
+                  src={bannerCiptea}
                   alt="CIPTEA"
                 />
               </Box>

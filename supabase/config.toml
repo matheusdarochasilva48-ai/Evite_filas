@@ -1,0 +1,31 @@
+project_id = "evite-filas"
+
+[functions.start-submission]
+verify_jwt = false
+
+[functions.finalize-submission]
+verify_jwt = false
+
+[functions.cancel-submission]
+verify_jwt = false
+
+[functions.list-applicant-requests]
+verify_jwt = true
+
+[functions.get-applicant-attachments]
+verify_jwt = true
+
+[functions.delete-applicant-request]
+verify_jwt = true
+
+[functions.create-applicant-invite]
+verify_jwt = true
+
+[functions.activate-applicant]
+verify_jwt = false
+
+[functions.update-applicant-request-status]
+verify_jwt = true
+
+[functions.update-second-copy-status]
+verify_jwt = true

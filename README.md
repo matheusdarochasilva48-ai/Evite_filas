@@ -46,13 +46,14 @@ O protótipo já possui:
 - Consulta automática de endereço pela API ViaCEP
 - Exibição do endereço apenas após consulta do CEP; campos retornados ficam editáveis
 - Opção de preenchimento manual para quem não sabe o CEP
+- Escolha obrigatória do polo de preferência para retirada da carteirinha entre três unidades de Japeri
 - Opção “Sem número (S/N)” no endereço, exibida na prévia da carteirinha e dispensada na validação do número
 - Campo opcional de complemento/referência, como quadra e lote, também exibido na prévia
 - Campo de tipo sanguíneo na etapa de identificação
 - Campos controlados no formulário compartilhado
 - Validação dos campos obrigatórios antes da geração da solicitação
 - Geração de protocolo para a solicitação
-- Armazenamento temporário da última solicitação no `localStorage`
+- Resumo temporário da última solicitação na sessão do navegador
 - Linha do tempo visual da solicitação
 - Exibição do protocolo e do nome na tela de acompanhamento
 - Seleção obrigatória de laudo médico e foto 3x4 antes de gerar a solicitação
@@ -63,20 +64,29 @@ O protótipo já possui:
 - Prévia vertical na proporção física de 54 × 85,6 mm, marcada como não oficial e sem controles de impressão ou download
 - CPF do responsável no verso, telefone centralizado abaixo do rótulo e espaço reservado para o QR do laudo ao lado da assinatura
 
-O armazenamento atual é temporário e local ao navegador. Os dados ainda não são enviados para um banco de dados, e os arquivos anexados ainda não são armazenados no Supabase. A prévia exibida no navegador não é uma barreira contra captura de tela ou acesso técnico às imagens; a emissão oficial continua sendo responsabilidade da Secretaria.
+A migração e as funções de backend foram publicadas no projeto Supabase em 04/12/2026. O envio no frontend continua desativado enquanto `VITE_SUPABASE_SUBMISSIONS_ENABLED` estiver ausente ou falso; nenhum pedido real foi enviado neste processo. Os dados da confirmação ficam apenas na sessão do navegador; registros antigos do protótipo são reduzidos a um resumo e removidos do `localStorage`. A prévia da carteirinha não impede captura de tela ou acesso técnico às imagens; a emissão oficial continua sendo responsabilidade da Secretaria.
 
-## Próximas etapas: análise da equipe e emissão
+O formulário aceita um único WhatsApp opcional, separado do telefone de emergência. Para quem informa o número, ele é usado como login com senha e a equipe envia o convite manualmente pelo WhatsApp. Sem WhatsApp, a solicitação ainda pode ser feita, mas o acesso ao portal exige um procedimento presencial fora do fluxo automatizado. O convite tem código de uso único de 16 dígitos válido por sete dias; ele é armazenado como hash e não é mostrado novamente. Um convite novo revoga o anterior. Não existe cadastro público de contas administrativas.
 
-A interface administrativa ainda não foi implementada. Ela será desenvolvida depois da integração de um backend seguro para persistir as solicitações, autenticar os membros da equipe e armazenar os laudos com acesso privado. Essa será a próxima etapa funcional do projeto, antes de habilitar a análise e a emissão reais.
+O portal permite consultar os próprios pedidos com atualizações em tempo real e solicitar segunda via de uma carteirinha emitida. A equipe pode manter o painel aberto para receber automaticamente as novas solicitações e alterações de status. Também pode convidar solicitantes, atualizar os estados dos pedidos e das segundas vias, visualizar o laudo e a foto em uma área autenticada e filtrar solicitações por status. A equipe pode excluir uma solicitação incorreta; a exclusão remove os anexos privados e registros dependentes, mas mantém a conta de acesso do solicitante. Os anexos ficam em buckets privados e são acessados pela equipe por links assinados com validade de cinco minutos. A visualização dos anexos está publicada no Supabase; ainda deve ser validada com uma conta da equipe. A recuperação automática de senha ainda não está implementada. O QR da carteirinha continuará sendo uma consulta pública independente do portal.
 
-Na área administrativa, a equipe deverá conseguir:
+## Próximas etapas: preparar as contas da equipe e validar
 
-- Consultar a fila de solicitações e conferir os dados enviados pelo cidadão
-- Abrir os documentos anexados de forma autenticada e validar o laudo
-- Aprovar ou recusar o laudo, registrando a decisão e, quando necessário, o motivo
-- Dar o aval final para a emissão da carteirinha; uma solicitação aprovada pela equipe poderá seguir para emissão oficial
+Antes de habilitar o envio, configure ao menos uma conta da equipe e teste o fluxo com dados fictícios. Publique também a função `get-applicant-attachments` para ativar a visualização dos documentos no ambiente remoto. A tela da equipe não substitui a validação do laudo nem o processo oficial de emissão.
 
-Como etapa final do fluxo, após a aprovação da equipe, o cidadão ou responsável deverá ser solicitado a criar a senha que protegerá o laudo. Depois dessa definição, o sistema deverá gerar o QR Code e incluí-lo na arte oficial da carteirinha. A leitura do QR Code deverá solicitar a senha antes de exibir o laudo integral; o arquivo não poderá ficar acessível por um link público direto. A senha deverá ser armazenada de forma segura, nunca impressa na carteirinha ou incluída no QR Code, e o acesso deverá prever limitação de tentativas e meios seguros para trocar ou redefinir a senha.
+Para preparar uma conta administrativa:
+
+1. Crie um usuário da equipe em **Authentication → Users → Add user**, com o e-mail real da pessoa e uma senha.
+2. No SQL Editor do Supabase, associe o UUID desse usuário ao papel de equipe:
+
+```sql
+insert into public.perfis (user_id, papel)
+values ('<UUID do usuário criado>', 'equipe');
+```
+
+Na tela de login, a equipe entra com e-mail e senha; solicitantes entram com o WhatsApp cadastrado e senha. Crie papéis administrativos somente para membros autorizados. A tabela de perfis não permite que o próprio usuário se promova a administrador.
+
+Após a aprovação, o QR Code deverá abrir uma página de consulta do laudo sem exigir senha. O arquivo não deverá ficar em um endereço público direto: a página usará um identificador aleatório e revogável, armazenando o documento em área privada e transmitindo-o somente para visualização. A interface poderá ocultar controles de download e solicitar que o navegador não mantenha cache, mas isso não impede capturas de tela, cópias ou salvamento por ferramentas do próprio aparelho. Portanto, o sistema não deve prometer que o documento não poderá ser guardado por quem o consultar.
 
 ---
 
@@ -89,6 +99,8 @@ src/
 │   ├── FileUploadList.jsx          # Lista visual de imagens selecionadas
 │   ├── PreVizualizacaoCiptea.jsx   # Estrutura reservada para pré-visualização
 │   └── mascaras.css                # Estilos dos campos com máscara
+├── lib/
+│   └── supabase.js                 # Cliente Supabase configurado por variáveis locais
 ├── pages/
 │   ├── Login.jsx                   # Página de login
 │   ├── Home.jsx                    # Seleção do tipo da carteirinha
@@ -120,6 +132,23 @@ src/
 
 - [Node.js](https://nodejs.org/) instalado na máquina
 - [Git](https://git-scm.com/) instalado
+
+### Configuração local do Supabase
+
+1. Copie `.env.example` para `.env.local`.
+2. No painel do Supabase, obtenha a URL do projeto e a chave publicável.
+3. Preencha `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` em `.env.local`.
+
+O arquivo `.env.local` é ignorado pelo Git. Use somente a chave publicável no frontend; nunca coloque chaves `secret` ou `service_role` em variáveis `VITE_`. Mantenha `VITE_SUPABASE_SUBMISSIONS_ENABLED=false` (ou deixe-a ausente) até aplicar a migração e publicar as funções; só então altere para `true` e reinicie o Vite.
+
+O envio usa funções de borda e buckets privados. Para publicar a migração e as funções, instale e autentique a CLI do Supabase, vincule o projeto (`npx supabase link --project-ref <referência-do-projeto>`) e execute:
+
+```bash
+npx supabase db push
+npx supabase functions deploy --use-api --import-map supabase/functions/deno.json
+```
+
+A chave `service_role` deve permanecer somente no ambiente seguro do Supabase; ela não é necessária no `.env.local`. No Supabase Auth, habilite login por telefone e senha e mantenha desabilitado o cadastro público. Não é necessário configurar envio automático de SMS: a equipe envia o convite manualmente pelo WhatsApp. Só ative `VITE_SUPABASE_SUBMISSIONS_ENABLED=true` depois de validar a migração, as funções e uma conta da equipe.
 
 ### Passo a passo
 
@@ -165,15 +194,24 @@ O servidor foi configurado para usar a porta `3000` no arquivo `vite.config.js`.
 | Integração IBGE | Concluído |
 | Validação do formulário | Concluído |
 | Geração de protocolo | Concluído |
-| Persistência temporária no navegador | Concluído |
+| Confirmação temporária na sessão do navegador | Concluído; novos dados pessoais não são persistidos no `localStorage` |
 | Seleção e validação obrigatória dos anexos | Concluído no protótipo |
-| Linha do tempo de acompanhamento | Concluído visualmente; dados reais pendentes |
-| Upload persistente de documentos | Pendente |
+| Portal e acompanhamento em tempo real | Implementado; migração e funções publicadas, aguardando configuração da equipe e validação |
+| Atualização em tempo real da fila da equipe | Código implementado e migration aplicada; aguarda validação com conta da equipe |
+| Envio de solicitações e anexos ao Supabase | Código pronto; desativado até validar o fluxo |
+| Upload persistente de documentos | Código pronto com buckets privados; aguarda ativação do envio |
+| Visualização autenticada dos anexos pela equipe | Publicada; aguarda validação com uma conta da equipe |
+| Exclusão de solicitações incorretas e filtros por status | Publicada; aguarda validação com uma conta da equipe |
+| WhatsApp do solicitante/responsável | Campo opcional; quando informado, é o identificador do login |
+| Login por WhatsApp/celular e senha | Implementado; falta cadastrar a conta inicial da equipe |
+| Convite de solicitante por código de uso único | Funções publicadas; depende da conta da equipe |
+| Solicitação e análise de segunda via | Fluxo implementado e publicado; aguarda teste com dados fictícios |
 | Envio de atualizacao sobre o andamento da carteirinha (WhatsApp/e-mail) | Pendente |
-| Autenticação (Supabase) | Pendente |
-| Banco de dados (Supabase) | Pendente |
+| Cliente Supabase e configuração local | Base criada; falta configurar as variáveis do projeto |
+| Autenticação (Supabase) | Telas e funções implementadas; falta cadastrar a conta inicial da equipe |
+| Banco de dados (Supabase) | Migração aplicada |
 | Pré-visualização dinâmica da carteirinha | Concluída no protótipo; impressão oficial restrita à Secretaria |
-| QR Code da carteirinha | Pendente; após aprovação e definição de senha pelo cidadão/responsável, dará acesso protegido ao laudo |
+| QR Code da carteirinha | Pendente; após aprovação, abrirá uma página pública de consulta com link revogável e tentativas para dificultar o salvamento casual |
 
 ---
 

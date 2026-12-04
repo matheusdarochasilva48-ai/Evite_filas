@@ -27,11 +27,29 @@ function formatarData(data) {
     }).format(data)
 }
 
+function carregarSolicitacao() {
+    const dadosDaSessao = sessionStorage.getItem("ultimaSolicitacao")
+    const dadosLegados = localStorage.getItem("ultimaSolicitacao")
+    localStorage.removeItem("ultimaSolicitacao")
+
+    if (dadosDaSessao) return JSON.parse(dadosDaSessao)
+    if (!dadosLegados) return null
+
+    const solicitacaoLegada = JSON.parse(dadosLegados)
+    const resumo = {
+        protocolo: solicitacaoLegada.protocolo,
+        nome: solicitacaoLegada.nome,
+        criadoEm: solicitacaoLegada.criadoEm,
+        status: solicitacaoLegada.status,
+    }
+    sessionStorage.setItem("ultimaSolicitacao", JSON.stringify(resumo))
+    return resumo
+}
+
 function CarteirinhaGerada(){
 const navigate = useNavigate()
 const solicitacao = useMemo(() => {
-    const dados = localStorage.getItem("ultimaSolicitacao")
-    return dados ? JSON.parse(dados) : null
+    return carregarSolicitacao()
 }, [])
 const datas = useMemo(() => {
     if (!solicitacao?.criadoEm) return null
@@ -58,6 +76,10 @@ const datas = useMemo(() => {
             <Button
                 onClick={() => navigate("/home")}
                 variant="surface">Página inicial
+            </Button>
+            <Button
+                onClick={() => navigate("/")}
+                variant="outline">Já recebeu convite? Acompanhar pedido
             </Button>
             
                   <Timeline.Item>

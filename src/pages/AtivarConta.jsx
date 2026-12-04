@@ -1,0 +1,229 @@
+import { useEffect, useState } from "react"
+import { Link, useNavigate } from "react-router-dom"
+import { Button, Card, Flex, Field, Input, Stack, Text } from "@chakra-ui/react"
+import { PasswordInput } from "@/components/ui/password-input"
+import { getSupabaseClient } from "../lib/supabase"
+import { normalizarTelefoneBrasil } from "../lib/telefone"
+
+async function mensagemDoErro(erro, fallback) {
+  const resposta = erro?.context
+  if (resposta && typeof resposta.clone === "function") {
+    try {
+      const corpo = await resposta.clone().json()
+      if (typeof corpo.error === "string") return corpo.error
+    } catch {
+      // Usa a mensagem da resposta do cliente quando o corpo não for JSON.
+    }
+  }
+  return erro instanceof Error && erro.message ? erro.message : fallback
+}
+
+function AtivarConta() {
+  const navigate = useNavigate()
+  const [dadosDoConvite] = useState(() => {
+    const parametros = new URLSearchParams(window.location.hash.slice(1))
+    return {
+      protocolo: parametros.get("protocolo") || "",
+      codigo: parametros.get("codigo") || "",
+    }
+  })
+  const [protocolo, setProtocolo] = useState(dadosDoConvite.protocolo)
+  const [codigo, setCodigo] = useState(dadosDoConvite.codigo)
+  const [telefone, setTelefone] = useState("")
+  const [senha, setSenha] = useState("")
+  const [confirmacaoSenha, setConfirmacaoSenha] = useState("")
+  const [senhaVisivel, setSenhaVisivel] = useState(false)
+  const [erro, setErro] = useState("")
+  const [ativando, setAtivando] = useState(false)
+
+  useEffect(() => {
+    if (window.location.hash) {
+      window.history.replaceState(
+        null,
+        "",
+        `${window.location.pathname}${window.location.search}`,
+      )
+    }
+  }, [])
+
+  const ativar = async (event) => {
+    event.preventDefault()
+    setErro("")
+    const phone = normalizarTelefoneBrasil(telefone)
+    if (!phone) {
+      setErro("Informe o WhatsApp cadastrado completo com DDD.")
+      return
+    }
+    if (!/^\d{16}$/.test(codigo)) {
+      setErro("O código de ativação deve ter 16 números.")
+      return
+    }
+    if (senha.length < 10 || senha.length > 128) {
+      setErro("A senha deve ter entre 10 e 128 caracteres.")
+      return
+    }
+    if (senha !== confirmacaoSenha) {
+      setErro("As senhas não coincidem.")
+      return
+    }
+
+    setAtivando(true)
+    try {
+      const supabase = getSupabaseClient()
+      const ativacao = {
+        protocolo: protocolo.trim(),
+        codigo,
+        telefone: phone,
+        senha,
+      }
+
+      let { data: sessionData, error: sessionError } = await supabase.auth.getSession()
+      if (sessionError) throw sessionError
+      let user = sessionData.session?.user || null
+
+      let resultado = await supabase.functions.invoke("activate-applicant", {
+        body: ativacao,
+      })
+
+      const mensagem = resultado.error
+        ? await mensagemDoErro(resultado.error, "Não foi possível ativar o convite.")
+        : ""
+
+      if (
+        resultado.error &&
+        !user &&
+        mensagem.toLowerCase().includes("já possui conta")
+      ) {
+        const { data: loginData, error: loginError } = await supabase.auth
+          .signInWithPassword({ phone, password: senha })
+        if (loginError) throw loginError
+        user = loginData.user
+        resultado = await supabase.functions.invoke("activate-applicant", {
+          body: ativacao,
+        })
+      }
+
+      if (resultado.error) {
+        throw new Error(
+          await mensagemDoErro(resultado.error, "Não foi possível ativar o convite."),
+        )
+      }
+
+      if (!user) {
+        const { data: loginData, error: loginError } = await supabase.auth
+          .signInWithPassword({ phone, password: senha })
+        if (loginError) {
+          throw new Error(
+            "Conta ativada, mas não foi possível entrar automaticamente. Volte à tela de login.",
+          )
+        }
+        user = loginData.user
+      }
+
+      navigate("/portal", { replace: true })
+    } catch (error) {
+      setErro(
+        error instanceof Error && error.message
+          ? error.message
+          : "Não foi possível ativar o convite. Confira os dados e tente novamente.",
+      )
+    } finally {
+      setAtivando(false)
+    }
+  }
+
+  return (
+    <Flex
+      w="100vw"
+      minH="100vh"
+      justifyContent="center"
+      alignItems="center"
+      bg="gray.100"
+      p="4"
+    >
+      <Card.Root size="lg" maxW="md" w="full">
+        <Card.Header>
+          <Card.Title>Ativar acesso ao portal</Card.Title>
+          <Card.Description>
+            Use o protocolo e o código recebidos da equipe. O WhatsApp informado no pedido será o login do portal.
+          </Card.Description>
+        </Card.Header>
+        <form onSubmit={ativar}>
+          <Card.Body>
+            <Stack gap="4">
+              <Field.Root>
+                <Field.Label>Protocolo</Field.Label>
+                <Input
+                  autoComplete="off"
+                  value={protocolo}
+                  onChange={(event) => setProtocolo(event.target.value)}
+                  required
+                />
+              </Field.Root>
+              <Field.Root>
+                <Field.Label>Código de ativação</Field.Label>
+                <Input
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={16}
+                  value={codigo}
+                  onChange={(event) => setCodigo(event.target.value.replace(/\D/g, ""))}
+                  required
+                />
+              </Field.Root>
+              <Field.Root>
+                <Field.Label>WhatsApp cadastrado</Field.Label>
+                <Input
+                  type="tel"
+                  autoComplete="tel"
+                  placeholder="+55 (00) 00000 - 0000"
+                  value={telefone}
+                  onChange={(event) => setTelefone(event.target.value)}
+                  required
+                />
+              </Field.Root>
+              <Field.Root>
+                <Field.Label>Senha do portal</Field.Label>
+                <PasswordInput
+                  autoComplete="new-password"
+                  minLength={10}
+                  maxLength={128}
+                  value={senha}
+                  onChange={(event) => setSenha(event.target.value)}
+                  visible={senhaVisivel}
+                  onVisibleChange={setSenhaVisivel}
+                  required
+                />
+              </Field.Root>
+              <Field.Root>
+                <Field.Label>Confirme a senha</Field.Label>
+                <PasswordInput
+                  autoComplete="new-password"
+                  minLength={10}
+                  maxLength={128}
+                  value={confirmacaoSenha}
+                  onChange={(event) => setConfirmacaoSenha(event.target.value)}
+                  required
+                />
+              </Field.Root>
+              <Text color="gray.600" fontSize="sm">
+                Use sua senha atual se já tiver conta; caso contrário, crie uma com pelo menos 10 caracteres. A equipe não terá acesso a ela.
+              </Text>
+              {erro && <Text color="red.600" role="alert">{erro}</Text>}
+            </Stack>
+          </Card.Body>
+          <Card.Footer justifyContent="space-between" flexWrap="wrap">
+            <Button asChild variant="outline">
+              <Link to="/">Voltar ao login</Link>
+            </Button>
+            <Button type="submit" colorPalette="blue" loading={ativando}>
+              Ativar conta
+            </Button>
+          </Card.Footer>
+        </form>
+      </Card.Root>
+    </Flex>
+  )
+}
+
+export default AtivarConta

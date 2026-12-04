@@ -1,0 +1,585 @@
+import { useEffect, useState } from "react"
+import { Box, Button, Card, Dialog, Flex, Image, Portal, Stack, Text } from "@chakra-ui/react"
+import { getSupabaseClient } from "../lib/supabase"
+import { formatarTelefoneBrasil } from "../lib/telefone"
+import { POLOS_RETIRADA } from "../lib/polosRetirada"
+
+const rotulosStatus = {
+  pendente: "Pendente",
+  recebida: "Recebida",
+  em_analise: "Em análise",
+  aprovada: "Aprovada",
+  recusada: "Recusada",
+  emitida: "Emitida",
+}
+
+const filtrosStatus = [
+  { value: "todas", label: "Todas" },
+  { value: "recebida", label: "Recebidas" },
+  { value: "em_analise", label: "Em análise" },
+  { value: "aprovada", label: "Aprovadas" },
+  { value: "recusada", label: "Recusadas" },
+  { value: "emitida", label: "Emitidas" },
+]
+
+async function erroDaFuncao(erro, fallback) {
+  const resposta = erro?.context
+  if (resposta && typeof resposta.clone === "function") {
+    try {
+      const corpo = await resposta.clone().json()
+      if (typeof corpo.error === "string") return corpo.error
+    } catch {
+      // Usa a mensagem padrão se a resposta não tiver JSON.
+    }
+  }
+  return erro instanceof Error && erro.message ? erro.message : fallback
+}
+
+function ConvitesEquipe() {
+  const [supabase, setSupabase] = useState(null)
+  const [solicitacoes, setSolicitacoes] = useState([])
+  const [segundasVias, setSegundasVias] = useState([])
+  const [convite, setConvite] = useState(null)
+  const [anexosAbertos, setAnexosAbertos] = useState(null)
+  const [carregando, setCarregando] = useState(true)
+  const [criando, setCriando] = useState("")
+  const [carregandoAnexos, setCarregandoAnexos] = useState("")
+  const [atualizando, setAtualizando] = useState("")
+  const [excluindo, setExcluindo] = useState("")
+  const [filtroStatus, setFiltroStatus] = useState("todas")
+  const [erro, setErro] = useState("")
+  const [aviso, setAviso] = useState("")
+
+  const carregarSolicitacoes = async (cliente) => {
+    const { data, error } = await cliente.functions.invoke("list-applicant-requests")
+    if (error) throw new Error(await erroDaFuncao(error, "Não foi possível carregar os pedidos."))
+    setSolicitacoes(data.solicitacoes || [])
+    setSegundasVias(data.segundasVias || [])
+  }
+
+  useEffect(() => {
+    let ativo = true
+    let cliente
+    let canal
+
+    const iniciar = async () => {
+      try {
+        cliente = getSupabaseClient()
+        const { data: sessionData, error: sessionError } = await cliente.auth.getSession()
+        if (sessionError) throw sessionError
+        if (!sessionData.session) {
+          window.location.replace("/")
+          return
+        }
+
+        const { data: perfil, error: profileError } = await cliente
+          .from("perfis")
+          .select("papel")
+          .eq("user_id", sessionData.session.user.id)
+          .single()
+        if (profileError) throw profileError
+        if (perfil.papel !== "equipe") {
+          window.location.replace("/portal")
+          return
+        }
+
+        await carregarSolicitacoes(cliente)
+        if (ativo) {
+          setSupabase(cliente)
+          canal = cliente
+            .channel(`equipe-solicitacoes-${sessionData.session.user.id}`)
+            .on(
+              "postgres_changes",
+              {
+                event: "*",
+                schema: "public",
+                table: "solicitacoes",
+              },
+              () => {
+                carregarSolicitacoes(cliente).catch((error) => {
+                  if (ativo) {
+                    setErro(error.message || "Falha ao atualizar as solicitações.")
+                  }
+                })
+              },
+            )
+            .subscribe((status) => {
+              if (status === "CHANNEL_ERROR" && ativo) {
+                setErro("Não foi possível conectar às atualizações em tempo real.")
+              }
+            })
+        }
+      } catch (error) {
+        if (ativo) {
+          setErro(
+            error instanceof Error && error.message
+              ? error.message
+              : "Não foi possível abrir a área da equipe.",
+          )
+        }
+      } finally {
+        if (ativo) setCarregando(false)
+      }
+    }
+
+    iniciar()
+    return () => {
+      ativo = false
+      if (canal && cliente) cliente.removeChannel(canal)
+    }
+  }, [])
+
+  const sair = async () => {
+    if (!supabase) return
+    try {
+      const { error: signOutError } = await supabase.auth.signOut()
+      if (signOutError) throw signOutError
+      window.location.replace("/")
+    } catch (error) {
+      setErro(error.message || "Não foi possível encerrar a sessão.")
+    }
+  }
+
+  const gerarConvite = async (solicitacao) => {
+    if (!supabase) return
+    setErro("")
+    setAviso("")
+    setConvite(null)
+    setCriando(solicitacao.id)
+
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke(
+        "create-applicant-invite",
+        { body: { solicitacaoId: solicitacao.id } },
+      )
+      if (invokeError) {
+        throw new Error(await erroDaFuncao(invokeError, "Não foi possível gerar o convite."))
+      }
+
+      const parametros = new URLSearchParams({
+        protocolo: data.protocolo,
+        codigo: data.codigo,
+      })
+      const link = `${window.location.origin}/ativar#${parametros.toString()}`
+      setConvite({
+        ...data,
+        link,
+        mensagem: `Para ativar seu acesso ao portal CIPTEA, abra este link: ${link}. O convite vence em 7 dias.`,
+      })
+      setSolicitacoes((atuais) => atuais.filter((item) => item.id !== solicitacao.id))
+    } catch (error) {
+      setErro(error.message || "Não foi possível gerar o convite.")
+    } finally {
+      setCriando("")
+    }
+  }
+
+  const copiarMensagem = async () => {
+    try {
+      await navigator.clipboard.writeText(convite.mensagem)
+      setAviso("Mensagem copiada. Envie-a manualmente pelo WhatsApp ou entregue o código presencialmente.")
+    } catch {
+      setAviso("Não foi possível copiar automaticamente. Selecione e copie o link e o código exibidos.")
+    }
+  }
+
+  const abrirAnexos = async (solicitacao) => {
+    if (!supabase) return false
+    setErro("")
+    setAnexosAbertos(null)
+    setCarregandoAnexos(solicitacao.id)
+
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke(
+        "get-applicant-attachments",
+        { body: { solicitacaoId: solicitacao.id } },
+      )
+      if (invokeError) {
+        throw new Error(await erroDaFuncao(invokeError, "Não foi possível abrir os anexos."))
+      }
+      if (
+        typeof data?.laudo?.url !== "string" ||
+        typeof data?.laudo?.contentType !== "string" ||
+        typeof data?.foto?.url !== "string" ||
+        typeof data?.foto?.contentType !== "string"
+      ) {
+        throw new Error("O serviço retornou links incompletos para os anexos.")
+      }
+
+      setAnexosAbertos({
+        ...data,
+        nome: solicitacao.nome,
+      })
+      return true
+    } catch (error) {
+      setErro(error.message || "Não foi possível abrir os anexos.")
+      return false
+    } finally {
+      setCarregandoAnexos("")
+    }
+  }
+
+  const iniciarAnalise = async (solicitacao) => {
+    const anexosCarregados = await abrirAnexos(solicitacao)
+    if (anexosCarregados) {
+      await alterarStatus("solicitacao", solicitacao.id, "em_analise")
+    }
+  }
+
+  const alterarStatus = async (tipo, id, status) => {
+    if (!supabase) return
+    setErro("")
+    setAviso("")
+    setAtualizando(id)
+    try {
+      const nomeFuncao = tipo === "segunda-via"
+        ? "update-second-copy-status"
+        : "update-applicant-request-status"
+      const { error: updateError } = await supabase.functions.invoke(nomeFuncao, {
+        body: { id, status },
+      })
+      if (updateError) {
+        throw new Error(await erroDaFuncao(updateError, "Não foi possível atualizar o status."))
+      }
+      setAviso("Status atualizado.")
+      try {
+        await carregarSolicitacoes(supabase)
+      } catch (error) {
+        setErro(error.message || "Status atualizado, mas a lista não foi recarregada.")
+      }
+    } catch (error) {
+      setErro(error.message || "Não foi possível atualizar o status.")
+    } finally {
+      setAtualizando("")
+    }
+  }
+
+  const excluirSolicitacao = async (solicitacao) => {
+    if (
+      !supabase ||
+      excluindo ||
+      atualizando === solicitacao.id ||
+      carregandoAnexos === solicitacao.id ||
+      criando === solicitacao.id
+    ) return
+
+    const confirmado = window.confirm(
+      `Excluir permanentemente a solicitação ${solicitacao.protocolo}? O laudo, a foto, os convites e as segundas vias relacionados também serão excluídos. A conta de acesso do solicitante não será apagada. Esta ação não pode ser desfeita.`,
+    )
+    if (!confirmado) return
+
+    setErro("")
+    setAviso("")
+    setExcluindo(solicitacao.id)
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke(
+        "delete-applicant-request",
+        { body: { solicitacaoId: solicitacao.id } },
+      )
+      if (invokeError) {
+        throw new Error(await erroDaFuncao(invokeError, "Não foi possível excluir a solicitação."))
+      }
+      if (data?.excluida !== true) {
+        throw new Error("O serviço não confirmou a exclusão da solicitação.")
+      }
+
+      setSolicitacoes((atuais) => atuais.filter((item) => item.id !== solicitacao.id))
+      setAviso(`Solicitação ${solicitacao.protocolo} e anexos excluídos.`)
+    } catch (error) {
+      setErro(error.message || "Não foi possível excluir a solicitação.")
+    } finally {
+      setExcluindo("")
+    }
+  }
+
+  const acoesPedido = {
+    recebida: [{ status: "recusada", label: "Recusar" }],
+    em_analise: [{ status: "aprovada", label: "Aprovar" }, { status: "recusada", label: "Recusar" }],
+    aprovada: [{ status: "emitida", label: "Marcar emitida" }],
+  }
+  const acoesSegundaVia = {
+    pendente: [{ status: "em_analise", label: "Iniciar análise" }, { status: "aprovada", label: "Aprovar" }, { status: "recusada", label: "Recusar" }],
+    em_analise: [{ status: "aprovada", label: "Aprovar" }, { status: "recusada", label: "Recusar" }],
+    aprovada: [{ status: "emitida", label: "Marcar emitida" }],
+  }
+  const solicitacoesVisiveis = filtroStatus === "todas"
+    ? solicitacoes
+    : solicitacoes.filter((solicitacao) => solicitacao.status === filtroStatus)
+
+  return (
+    <Flex minH="100vh" bg="gray.50" justifyContent="center" p={{ base: 4, md: 8 }}>
+      <Stack w="full" maxW="4xl" gap="5">
+        <Flex justifyContent="space-between" alignItems="center" gap="3" wrap="wrap">
+          <Stack gap="0">
+            <Text textStyle="2xl" fontWeight="bold">Convites do portal</Text>
+            <Text color="gray.600">
+              Novas solicitações aparecem automaticamente enquanto esta tela estiver aberta. O envio dos convites continua manual.
+            </Text>
+          </Stack>
+          <Button variant="outline" onClick={sair}>Sair</Button>
+        </Flex>
+
+        {erro && <Text color="red.600" role="alert">{erro}</Text>}
+        {aviso && <Text color="green.700" role="status">{aviso}</Text>}
+        {carregando && <Text>Carregando pedidos...</Text>}
+
+        {convite && (
+          <Card.Root borderColor="blue.300" borderWidth="1px">
+            <Card.Header>
+              <Card.Title>Convite gerado: {convite.protocolo}</Card.Title>
+              <Card.Description>
+                Confira o destinatário antes de enviar. O código é exibido somente agora.
+              </Card.Description>
+            </Card.Header>
+            <Card.Body>
+              <Stack gap="3">
+                <Text><strong>Solicitante:</strong> {convite.nome || "Nome não informado"}</Text>
+                <Text>
+                  <strong>Entrega:</strong>{" "}
+                  {convite.whatsappContato
+                    ? `enviar manualmente pelo WhatsApp ${formatarTelefoneBrasil(convite.whatsappContato)}`
+                    : "entregar o link/código presencialmente"}
+                </Text>
+                <Text><strong>Código:</strong> {convite.codigo}</Text>
+                <Text overflowWrap="anywhere"><strong>Link:</strong> {convite.link}</Text>
+                <Text color="gray.600" fontSize="sm">
+                  Expira em {new Intl.DateTimeFormat("pt-BR", {
+                    dateStyle: "long",
+                    timeStyle: "short",
+                  }).format(new Date(convite.expiraEm))}
+                </Text>
+              </Stack>
+            </Card.Body>
+            <Card.Footer>
+              <Button colorPalette="blue" onClick={copiarMensagem}>
+                Copiar mensagem para envio manual
+              </Button>
+            </Card.Footer>
+          </Card.Root>
+        )}
+
+        {!carregando && solicitacoes.length === 0 && !convite && (
+          <Card.Root>
+            <Card.Body>
+              <Text>Não há solicitações.</Text>
+            </Card.Body>
+          </Card.Root>
+        )}
+
+        {solicitacoes.length > 0 && (
+          <Flex gap="2" wrap="wrap" aria-label="Filtrar solicitações por status">
+            {filtrosStatus.map((filtro) => {
+              const quantidade = filtro.value === "todas"
+                ? solicitacoes.length
+                : solicitacoes.filter((solicitacao) => solicitacao.status === filtro.value).length
+              return (
+                <Button
+                  key={filtro.value}
+                  size="sm"
+                  variant={filtroStatus === filtro.value ? "solid" : "outline"}
+                  colorPalette={filtroStatus === filtro.value ? "blue" : "gray"}
+                  aria-pressed={filtroStatus === filtro.value}
+                  onClick={() => setFiltroStatus(filtro.value)}
+                >
+                  {filtro.label} ({quantidade})
+                </Button>
+              )
+            })}
+          </Flex>
+        )}
+
+        {solicitacoes.length > 0 && solicitacoesVisiveis.length === 0 && (
+          <Text color="gray.600">Não há solicitações nesta categoria.</Text>
+        )}
+
+        {solicitacoesVisiveis.map((solicitacao) => (
+          <Card.Root key={solicitacao.id}>
+            <Card.Body>
+              <Flex justifyContent="space-between" alignItems="center" gap="4" wrap="wrap">
+                <Stack gap="1">
+                  <Text fontWeight="bold">{solicitacao.nome || "Solicitante"}</Text>
+                  <Text>Protocolo: {solicitacao.protocolo}</Text>
+                  <Text color="gray.600">
+                    WhatsApp: {solicitacao.whatsappContato
+                      ? formatarTelefoneBrasil(solicitacao.whatsappContato)
+                      : "Não informado; convite presencial"}
+                  </Text>
+                  <Text color="gray.600">
+                    Polo escolhido: {POLOS_RETIRADA.find(
+                      (polo) => polo.value === solicitacao.poloRetirada,
+                    )?.label || "Não informado"}
+                  </Text>
+                  <Text color="gray.600">
+                    Status: {rotulosStatus[solicitacao.status] || solicitacao.status}
+                  </Text>
+                </Stack>
+                <Stack direction={{ base: "column", sm: "row" }} wrap="wrap">
+                  <Button
+                    variant="outline"
+                    disabled={excluindo === solicitacao.id}
+                    onClick={() => solicitacao.status === "recebida"
+                      ? iniciarAnalise(solicitacao)
+                      : abrirAnexos(solicitacao)}
+                    loading={carregandoAnexos === solicitacao.id}
+                  >
+                    {solicitacao.status === "recebida" ? "Analisar documentos" : "Ver documentos"}
+                  </Button>
+                  {!solicitacao.vinculada && solicitacao.whatsappContato && (
+                    <Button
+                      colorPalette="blue"
+                      onClick={() => gerarConvite(solicitacao)}
+                      loading={criando === solicitacao.id}
+                      disabled={excluindo === solicitacao.id}
+                    >
+                      Gerar convite
+                    </Button>
+                  )}
+                  {!solicitacao.vinculada && !solicitacao.whatsappContato && (
+                    <Text color="gray.600" fontSize="sm">
+                      Sem WhatsApp: ativação presencial
+                    </Text>
+                  )}
+                  {(acoesPedido[solicitacao.status] || []).map((acao) => (
+                    <Button
+                      key={acao.status}
+                      variant={acao.status === "recusada" ? "outline" : "surface"}
+                      colorPalette={acao.status === "recusada" ? "red" : "blue"}
+                      onClick={() => alterarStatus("solicitacao", solicitacao.id, acao.status)}
+                      loading={atualizando === solicitacao.id}
+                      disabled={excluindo === solicitacao.id}
+                    >
+                      {acao.label}
+                    </Button>
+                  ))}
+                  <Button
+                    variant="outline"
+                    colorPalette="red"
+                    onClick={() => excluirSolicitacao(solicitacao)}
+                    loading={excluindo === solicitacao.id}
+                    disabled={
+                      atualizando === solicitacao.id ||
+                      carregandoAnexos === solicitacao.id ||
+                      criando === solicitacao.id
+                    }
+                  >
+                    Excluir solicitação
+                  </Button>
+                </Stack>
+              </Flex>
+            </Card.Body>
+          </Card.Root>
+        ))}
+
+        <Dialog.Root
+          open={Boolean(anexosAbertos)}
+          onOpenChange={(details) => {
+            if (!details.open) setAnexosAbertos(null)
+          }}
+        >
+          <Portal>
+            <Dialog.Backdrop />
+            <Dialog.Positioner>
+              <Dialog.Content maxW="6xl" maxH="90vh">
+                <Dialog.Header>
+                  <Stack gap="1">
+                    <Dialog.Title>
+                      Documentos da solicitação {anexosAbertos?.protocolo}
+                    </Dialog.Title>
+                    <Text color="gray.600" fontSize="sm">
+                      {anexosAbertos?.nome}
+                    </Text>
+                  </Stack>
+                </Dialog.Header>
+                <Dialog.Body overflowY="auto">
+                  {anexosAbertos && (
+                    <Flex direction={{ base: "column", lg: "row" }} gap="5" align="start">
+                      <Stack flex="1" minW="0" w="full">
+                        <Text fontWeight="semibold">Laudo médico</Text>
+                        {anexosAbertos.laudo.contentType === "application/pdf" ? (
+                          <Box
+                            as="iframe"
+                            src={anexosAbertos.laudo.url}
+                            title={`Laudo médico — ${anexosAbertos.protocolo}`}
+                            w="full"
+                            h={{ base: "55vh", lg: "70vh" }}
+                            borderWidth="1px"
+                            borderColor="gray.200"
+                            borderRadius="md"
+                          />
+                        ) : (
+                          <Image
+                            src={anexosAbertos.laudo.url}
+                            alt={`Laudo médico — ${anexosAbertos.protocolo}`}
+                            w="full"
+                            maxH={{ base: "55vh", lg: "70vh" }}
+                            objectFit="contain"
+                            bg="gray.50"
+                            borderRadius="md"
+                          />
+                        )}
+                      </Stack>
+                      <Stack flex="1" minW="0" w="full">
+                        <Text fontWeight="semibold">Foto 3x4</Text>
+                        <Image
+                          src={anexosAbertos.foto.url}
+                          alt={`Foto 3x4 — ${anexosAbertos.protocolo}`}
+                          w="full"
+                          maxH={{ base: "55vh", lg: "70vh" }}
+                          objectFit="contain"
+                          bg="gray.50"
+                          borderRadius="md"
+                        />
+                      </Stack>
+                    </Flex>
+                  )}
+                </Dialog.Body>
+                <Dialog.Footer>
+                  <Button onClick={() => setAnexosAbertos(null)}>Fechar</Button>
+                </Dialog.Footer>
+              </Dialog.Content>
+            </Dialog.Positioner>
+          </Portal>
+        </Dialog.Root>
+
+        {segundasVias.length > 0 && (
+          <Stack gap="3">
+            <Text textStyle="xl" fontWeight="bold">Pedidos de segunda via</Text>
+            {segundasVias.map((via) => (
+              <Card.Root key={via.id}>
+                <Card.Body>
+                  <Flex justifyContent="space-between" alignItems="center" gap="4" wrap="wrap">
+                    <Stack gap="1">
+                      <Text fontWeight="bold">Protocolo: {via.protocolo}</Text>
+                      <Text>Status: {rotulosStatus[via.status] || via.status}</Text>
+                      <Text color="gray.600">
+                        Solicitada em {new Intl.DateTimeFormat("pt-BR", {
+                          dateStyle: "long",
+                          timeStyle: "short",
+                        }).format(new Date(via.criadoEm))}
+                      </Text>
+                    </Stack>
+                    <Stack direction={{ base: "column", sm: "row" }} wrap="wrap">
+                      {(acoesSegundaVia[via.status] || []).map((acao) => (
+                        <Button
+                          key={acao.status}
+                          variant={acao.status === "recusada" ? "outline" : "surface"}
+                          colorPalette={acao.status === "recusada" ? "red" : "blue"}
+                          onClick={() => alterarStatus("segunda-via", via.id, acao.status)}
+                          loading={atualizando === via.id}
+                        >
+                          {acao.label}
+                        </Button>
+                      ))}
+                    </Stack>
+                  </Flex>
+                </Card.Body>
+              </Card.Root>
+            ))}
+          </Stack>
+        )}
+      </Stack>
+    </Flex>
+  )
+}
+
+export default ConvitesEquipe
