@@ -69,7 +69,7 @@ function PortalSolicitante() {
         if (sessionError) throw sessionError
         const user = sessionData.session?.user
         if (!user) {
-          navigate("/", { replace: true })
+          navigate("/login", { replace: true })
           return
         }
 
@@ -149,7 +149,7 @@ function PortalSolicitante() {
         return
       }
     }
-    navigate("/", { replace: true })
+    navigate("/login", { replace: true })
   }
 
   const pedirSegundaVia = async (solicitacaoId) => {

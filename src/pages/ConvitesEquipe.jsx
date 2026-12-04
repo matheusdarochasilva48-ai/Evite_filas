@@ -68,7 +68,7 @@ function ConvitesEquipe() {
         const { data: sessionData, error: sessionError } = await cliente.auth.getSession()
         if (sessionError) throw sessionError
         if (!sessionData.session) {
-          window.location.replace("/")
+          window.location.replace("/login")
           return
         }
 
@@ -134,7 +134,7 @@ function ConvitesEquipe() {
     try {
       const { error: signOutError } = await supabase.auth.signOut()
       if (signOutError) throw signOutError
-      window.location.replace("/")
+      window.location.replace("/login")
     } catch (error) {
       setErro(error.message || "Não foi possível encerrar a sessão.")
     }

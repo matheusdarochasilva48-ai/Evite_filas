@@ -23,7 +23,7 @@ function Home() {
             boxShadow="sm"
             whiteSpace="normal"
             textAlign="center"
-            onClick={() => navigate("/")}
+            onClick={() => navigate("/login")}
           >
             Quero acompanhar minha solicitação
           </Button>

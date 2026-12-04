@@ -214,7 +214,7 @@ function AtivarConta() {
           </Card.Body>
           <Card.Footer justifyContent="space-between" flexWrap="wrap">
             <Button asChild variant="outline">
-              <Link to="/">Voltar ao login</Link>
+              <Link to="/login">Voltar ao login</Link>
             </Button>
             <Button type="submit" colorPalette="blue" loading={ativando}>
               Ativar conta

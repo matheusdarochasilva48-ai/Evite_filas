@@ -74,11 +74,11 @@ const datas = useMemo(() => {
               </Text>
             )}
             <Button
-                onClick={() => navigate("/home")}
+                onClick={() => navigate("/")}
                 variant="surface">Página inicial
             </Button>
             <Button
-                onClick={() => navigate("/")}
+                onClick={() => navigate("/login")}
                 variant="outline">Já recebeu convite? Acompanhar pedido
             </Button>
             
