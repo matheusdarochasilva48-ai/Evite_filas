@@ -60,9 +60,9 @@ Deno.serve(async (request) => {
   if (!telefone) {
     return jsonResponse({ error: "Informe o celular completo com DDD." }, 400);
   }
-  if (senha.length < 10 || senha.length > 128) {
+  if (senha.length === 0 || senha.length > 128) {
     return jsonResponse({
-      error: "A senha deve ter entre 10 e 128 caracteres.",
+      error: "Informe uma senha com até 128 caracteres.",
     }, 400);
   }
 

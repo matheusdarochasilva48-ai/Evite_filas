@@ -59,8 +59,8 @@ function AtivarConta() {
       setErro("O código de ativação deve ter 16 números.")
       return
     }
-    if (senha.length < 10 || senha.length > 128) {
-      setErro("A senha deve ter entre 10 e 128 caracteres.")
+    if (!senha || senha.length > 128) {
+      setErro("Informe uma senha com até 128 caracteres.")
       return
     }
     if (senha !== confirmacaoSenha) {
@@ -189,7 +189,6 @@ function AtivarConta() {
                 <Field.Label>Senha do portal</Field.Label>
                 <PasswordInput
                   autoComplete="new-password"
-                  minLength={10}
                   maxLength={128}
                   value={senha}
                   onChange={(event) => setSenha(event.target.value)}
@@ -202,7 +201,6 @@ function AtivarConta() {
                 <Field.Label>Confirme a senha</Field.Label>
                 <PasswordInput
                   autoComplete="new-password"
-                  minLength={10}
                   maxLength={128}
                   value={confirmacaoSenha}
                   onChange={(event) => setConfirmacaoSenha(event.target.value)}
@@ -210,7 +208,7 @@ function AtivarConta() {
                 />
               </Field.Root>
               <Text color="gray.600" fontSize="sm">
-                Use sua senha atual se já tiver conta; caso contrário, crie uma com pelo menos 10 caracteres. A equipe não terá acesso a ela.
+                Use sua senha atual se já tiver conta; caso contrário, você escolhe a senha. Para maior segurança, recomendamos uma senha longa (12 caracteres ou mais), exclusiva e que não use em outros serviços. A equipe não terá acesso a ela.
               </Text>
               {erro && <Text color="red.600" role="alert">{erro}</Text>}
             </Stack>
