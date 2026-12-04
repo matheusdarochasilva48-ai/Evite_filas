@@ -1,5 +1,6 @@
 import FormularioBase from "../components/FormularioBase"
 import { Avatar, Stack } from "@chakra-ui/react"
+import bannerGirassol from "../assets/Banner girassol.png"
 import girassolFrente from "../assets/Girassol frente.png"
 import girassolVerso from "../assets/Girassol verso.png"
 
@@ -8,7 +9,7 @@ function FormGirassol() {
     const banner = (
     <Stack w="100%" h="140px">
         <Avatar.Root size="full" shape="rounded">
-            <Avatar.Image src="src/assets/Banner girassol.png" />
+            <Avatar.Image src={bannerGirassol} />
             <Avatar.Fallback name="Nue Camp" />
         </Avatar.Root>
     </Stack>
