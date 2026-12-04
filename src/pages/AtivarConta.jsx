@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { Button, Card, Flex, Field, Input, Stack, Text } from "@chakra-ui/react"
+import { IMaskInput } from "react-imask"
 import { PasswordInput } from "@/components/ui/password-input"
 import { getSupabaseClient } from "../lib/supabase"
 import { normalizarTelefoneBrasil } from "../lib/telefone"
@@ -173,12 +174,14 @@ function AtivarConta() {
               </Field.Root>
               <Field.Root>
                 <Field.Label>WhatsApp cadastrado</Field.Label>
-                <Input
+                <IMaskInput
+                  className="mascarados"
+                  mask="+55 (00) 00000 - 0000"
                   type="tel"
                   autoComplete="tel"
                   placeholder="+55 (00) 00000 - 0000"
                   value={telefone}
-                  onChange={(event) => setTelefone(event.target.value)}
+                  onAccept={(valor) => setTelefone(valor)}
                   required
                 />
               </Field.Root>
