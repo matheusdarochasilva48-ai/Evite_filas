@@ -166,7 +166,6 @@ function ConvitesEquipe() {
         link,
         mensagem: `Para ativar seu acesso ao portal CIPTEA, abra este link: ${link}. O convite vence em 7 dias.`,
       })
-      setSolicitacoes((atuais) => atuais.filter((item) => item.id !== solicitacao.id))
     } catch (error) {
       setErro(error.message || "Não foi possível gerar o convite.")
     } finally {
@@ -329,6 +328,8 @@ function ConvitesEquipe() {
               <Card.Title>Convite gerado: {convite.protocolo}</Card.Title>
               <Card.Description>
                 Confira o destinatário antes de enviar. O código é exibido somente agora.
+                A solicitação continua na lista abaixo; o convite serve apenas para
+                ativar o acesso ao portal.
               </Card.Description>
             </Card.Header>
             <Card.Body>
