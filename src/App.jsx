@@ -5,8 +5,6 @@ import Home from "./pages/Home"
 import FormCiptea from "./pages/FormCiptea"
 import FormGirassol from "./pages/FormGirassol"
 import CarteirinhaGerada from "./pages/CarteirinhaGerada"
-{/*import Estudos from "./pages/Estudos"*/}
-
 function App() {
   return (
 

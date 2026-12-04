@@ -1,10 +1,9 @@
 import FormularioBase from "../components/FormularioBase"
-import { Avatar, Stack, Image } from "@chakra-ui/react"
-import { useState } from "react"
+import { Avatar, Stack } from "@chakra-ui/react"
+import girassolFrente from "../assets/Girassol frente.png"
+import girassolVerso from "../assets/Girassol verso.png"
 
 function FormGirassol() {
-
-    const [endereco, setEndereco] = useState(null)
 
     const banner = (
     <Stack w="100%" h="140px">
@@ -15,24 +14,11 @@ function FormGirassol() {
     </Stack>
     )
 
-    const carteirinhaFrente = (
-            <Image      
-            src="src/assets/Girassol frente.png"
-             />
-        )
-
-    const carteirinhaVerso = (
-            <Image      
-            src="src/assets/Girassol verso.png"
-             />
-        )    
-    
-    
       return <FormularioBase 
       banner={banner}
-      onEnderecoEncontrado={(dados) => setEndereco(dados)}
-      carteirinhaF={carteirinhaFrente}
-      carteirinhaV={carteirinhaVerso}
+      tipoCarteirinha="girassol"
+      imagemFrente={girassolFrente}
+      imagemVerso={girassolVerso}
      />
    
 }

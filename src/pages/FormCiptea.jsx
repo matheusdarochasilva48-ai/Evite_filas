@@ -1,12 +1,9 @@
 import FormularioBase from "../components/FormularioBase"
-import { Avatar, Stack, Image } from "@chakra-ui/react"
-import { useState } from "react"
+import { Avatar, Stack } from "@chakra-ui/react"
+import cipteaFrente from "../assets/Ciptea frente.png"
+import cipteaVerso from "../assets/Ciptea verso.png"
 
 function FormCiptea() {
-
-    const [endereco, setEndereco] = useState(null)
-    
-
     const banner = (
     <Stack h="140px">
         <Avatar.Root size="full" shape="rounded">
@@ -15,25 +12,11 @@ function FormCiptea() {
     </Stack>
     )
 
-    const carteirinhaFrente = (
-        <Image      
-        src="src/assets/Ciptea frente.png"
-        w="250px"
-         />
-    )
-
-    const carteirinhaVerso = (
-        <Image      
-        src="src/assets/Ciptea verso.png"
-        w="250px"   
-         />
-        ) 
-
   return <FormularioBase 
   banner={banner}
-  onEnderecoEncontrado={(dados) => setEndereco(dados)}
-  carteirinhaF={carteirinhaFrente}
-  carteirinhaV={carteirinhaVerso}
+  tipoCarteirinha="ciptea"
+  imagemFrente={cipteaFrente}
+  imagemVerso={cipteaVerso}
  />
           
 }

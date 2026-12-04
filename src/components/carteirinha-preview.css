@@ -1,0 +1,137 @@
+.carteirinha-preview-face {
+  container-type: inline-size;
+  position: relative;
+  width: 216px;
+  max-width: 100%;
+  aspect-ratio: 54 / 85.6;
+  overflow: hidden;
+  user-select: none;
+}
+
+.carteirinha-preview-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+}
+
+.carteirinha-preview-photo-frame {
+  position: absolute;
+  left: 29%;
+  top: 16.5%;
+  width: 42%;
+  height: 30%;
+  overflow: hidden;
+  border-radius: 12%;
+  background: #fff;
+  cursor: grab;
+  touch-action: none;
+}
+
+.carteirinha-preview-photo-frame:active {
+  cursor: grabbing;
+}
+
+.carteirinha-preview-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.carteirinha-preview-qr-placeholder {
+  position: absolute;
+  left: 70%;
+  top: 57.8%;
+  width: 24%;
+  height: 15.6%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed #555;
+  border-radius: 6%;
+  background: #fff;
+  color: #555;
+  font-family: Arial, sans-serif;
+  font-size: clamp(5px, 2.4cqw, 7px);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.carteirinha-preview-qr-placeholder p {
+  margin: 0;
+}
+
+.carteirinha-preview-photo-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #777;
+  font-size: clamp(6px, 3cqw, 9px);
+}
+
+.carteirinha-photo-adjustment {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+}
+
+.carteirinha-photo-adjustment input {
+  width: 100%;
+  accent-color: #2563eb;
+}
+
+.carteirinha-preview-field {
+  position: absolute;
+  color: #111;
+  font-family: Arial, sans-serif;
+  font-size: clamp(5px, 3cqw, 8px);
+  font-weight: 700;
+  line-height: 1.15;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.carteirinha-preview-name {
+  color: #fff;
+  font-size: clamp(7px, 4cqw, 10px);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 75%);
+}
+
+.carteirinha-preview-phone {
+  color: #fff200;
+  font-size: clamp(7px, 3.8cqw, 10px);
+  font-weight: 800;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 85%);
+}
+
+.carteirinha-preview-watermark {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 1%;
+  padding: 2% 0;
+  background: rgb(145 0 0 / 82%);
+  color: #fff;
+  font-family: Arial, sans-serif;
+  font-size: clamp(5px, 3.2cqw, 8px);
+  font-weight: 700;
+  text-align: center;
+}
+
+.carteirinha-preview-watermark-top {
+  top: 1%;
+  bottom: auto;
+}
+
+@media print {
+  .carteirinha-preview-section {
+    display: none !important;
+  }
+}
