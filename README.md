@@ -15,7 +15,7 @@ O sistema permite que o cidadão:
 - Acompanhe o andamento da solicitação em tempo real através de uma linha do tempo de status
 - Receba notificação referente a emissão da carteirinha via WhatsApp ou e-mail assim que estiver pronta para retirada na secretaria
 
-A carteirinha deverá contar com um QR Code para validar sua autenticidade e exibir somente as informações necessárias. O laudo médico permanecerá privado e acessível apenas à equipe autorizada.
+A carteirinha deverá contar com um QR Code que abrirá o laudo médico integral para qualquer pessoa que o escanear, sem autenticação. Isso tornará os dados de saúde do documento acessíveis publicamente e deverá ser considerado na definição do consentimento e da política de privacidade.
 
 ---
 
@@ -74,7 +74,7 @@ Na área administrativa, a equipe deverá conseguir:
 - Aprovar ou recusar o laudo, registrando a decisão e, quando necessário, o motivo
 - Dar o aval final para a emissão da carteirinha; uma solicitação aprovada pela equipe poderá seguir para emissão oficial
 
-Após o aval final, o sistema deverá gerar automaticamente um QR Code único e incluí-lo na arte oficial da carteirinha. O QR Code deverá direcionar a uma página de validação da carteirinha, sem disponibilizar publicamente o laudo ou outros dados pessoais. O documento continuará acessível somente à equipe autorizada.
+Após o aval final, o sistema deverá gerar automaticamente um QR Code e incluí-lo na arte oficial da carteirinha. Ao escaneá-lo, qualquer pessoa deverá conseguir abrir o laudo médico integral, sem autenticação. Essa opção expõe publicamente dados pessoais sensíveis; antes de implementá-la, será necessário definir como obter e registrar o consentimento do titular ou responsável e validar a política de privacidade aplicável.
 
 ---
 
@@ -171,7 +171,7 @@ O servidor foi configurado para usar a porta `3000` no arquivo `vite.config.js`.
 | Autenticação (Supabase) | Pendente |
 | Banco de dados (Supabase) | Pendente |
 | Pré-visualização dinâmica da carteirinha | Concluída no protótipo; impressão oficial restrita à Secretaria |
-| QR Code da carteirinha | Pendente; gerar após aprovação e direcionar para validação sem expor o laudo |
+| QR Code da carteirinha | Pendente; após aprovação, abrirá o laudo integral para qualquer pessoa que o escanear |
 
 ---
 
