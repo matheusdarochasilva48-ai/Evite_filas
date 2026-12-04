@@ -15,7 +15,7 @@ O sistema permite que o cidadão:
 - Acompanhe o andamento da solicitação em tempo real através de uma linha do tempo de status
 - Receba notificação referente a emissão da carteirinha via WhatsApp ou e-mail assim que estiver pronta para retirada na secretaria
 
-A carteirinha deverá contar com um QR Code que abrirá o laudo médico integral para qualquer pessoa que o escanear, sem autenticação. Isso tornará os dados de saúde do documento acessíveis publicamente e deverá ser considerado na definição do consentimento e da política de privacidade.
+A carteirinha deverá contar com um QR Code para acesso ao laudo médico integral. Após a aprovação da solicitação, o cidadão ou responsável deverá definir uma senha; ao escanear o QR Code, será necessário informar essa senha para abrir o documento. O QR Code não deverá conter a senha nem permitir acesso direto ao arquivo.
 
 ---
 
@@ -74,7 +74,7 @@ Na área administrativa, a equipe deverá conseguir:
 - Aprovar ou recusar o laudo, registrando a decisão e, quando necessário, o motivo
 - Dar o aval final para a emissão da carteirinha; uma solicitação aprovada pela equipe poderá seguir para emissão oficial
 
-Após o aval final, o sistema deverá gerar automaticamente um QR Code e incluí-lo na arte oficial da carteirinha. Ao escaneá-lo, qualquer pessoa deverá conseguir abrir o laudo médico integral, sem autenticação. Essa opção expõe publicamente dados pessoais sensíveis; antes de implementá-la, será necessário definir como obter e registrar o consentimento do titular ou responsável e validar a política de privacidade aplicável.
+Como etapa final do fluxo, após a aprovação da equipe, o cidadão ou responsável deverá ser solicitado a criar a senha que protegerá o laudo. Depois dessa definição, o sistema deverá gerar o QR Code e incluí-lo na arte oficial da carteirinha. A leitura do QR Code deverá solicitar a senha antes de exibir o laudo integral; o arquivo não poderá ficar acessível por um link público direto. A senha deverá ser armazenada de forma segura, nunca impressa na carteirinha ou incluída no QR Code, e o acesso deverá prever limitação de tentativas e meios seguros para trocar ou redefinir a senha.
 
 ---
 
@@ -171,7 +171,7 @@ O servidor foi configurado para usar a porta `3000` no arquivo `vite.config.js`.
 | Autenticação (Supabase) | Pendente |
 | Banco de dados (Supabase) | Pendente |
 | Pré-visualização dinâmica da carteirinha | Concluída no protótipo; impressão oficial restrita à Secretaria |
-| QR Code da carteirinha | Pendente; após aprovação, abrirá o laudo integral para qualquer pessoa que o escanear |
+| QR Code da carteirinha | Pendente; após aprovação e definição de senha pelo cidadão/responsável, dará acesso protegido ao laudo |
 
 ---
 
