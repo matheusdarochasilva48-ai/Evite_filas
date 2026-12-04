@@ -39,6 +39,28 @@ const steps = [
   { title: "Anexos" },
 ]
 
+const nomesCamposObrigatorios = {
+  nome: "Nome completo do usuário",
+  cpf: "CPF",
+  filiacao: "Nome do pai ou da mãe",
+  nascimento: "Data de nascimento",
+  tipoSanguineo: "Tipo sanguíneo",
+  responsavelTipo: "Tipo de responsável",
+  responsavelOutro: "Vínculo do responsável",
+  responsavelNome: "Nome do responsável",
+  responsavelCpf: "CPF do responsável",
+  telefoneEmergencia: "Telefone para emergências",
+  cep: "CEP",
+  rua: "Rua",
+  numero: "Número da casa",
+  bairro: "Bairro",
+  cidade: "Cidade",
+  estado: "Estado",
+  laudo: "Laudo médico",
+  foto: "Foto 3x4",
+  declaracao: "Declaração de veracidade",
+}
+
 function FormularioBase({
   camposExtras,
   banner,
@@ -47,6 +69,9 @@ function FormularioBase({
   imagemVerso,
 }) {
   const navigate = useNavigate()
+  const [activeStep, setActiveStep] = useState(0)
+  const [errosValidacao, setErrosValidacao] = useState({})
+  const [campoParaFocar, setCampoParaFocar] = useState("")
   const [declaracao, setDeclaracao] = useState(false)
   const [enderecoEncontrado, setEnderecoEncontrado] = useState(false)
   const [preencherEnderecoManual, setPreencherEnderecoManual] = useState(false)
@@ -58,7 +83,6 @@ function FormularioBase({
   const [fotoPreviewUrl, setFotoPreviewUrl] = useState("")
   const fotoPreviewUrlRef = useRef("")
   const [ajusteFoto, setAjusteFoto] = useState({ x: 50, y: 50, zoom: 1 })
-  const [validacaoAnexosTentada, setValidacaoAnexosTentada] = useState(false)
   const [formData, setFormData] = useState({
     nome: "",
     cpf: "",
@@ -76,18 +100,60 @@ function FormularioBase({
     cep: "",
     rua: "",
     numero: "",
+    semNumero: false,
+    complemento: "",
     bairro: "",
     cidade: "",
     estado: "",
   })
-  const [erro, setErro] = useState("")
 
   useEffect(() => () => {
     if (fotoPreviewUrlRef.current) URL.revokeObjectURL(fotoPreviewUrlRef.current)
   }, [])
 
+  useEffect(() => {
+    if (!campoParaFocar) return
+    const campo = Array.from(
+      document.querySelectorAll(`[data-validation-field="${campoParaFocar}"]`),
+    ).find((elemento) => elemento.getClientRects().length > 0)
+    if (!campo) return
+
+    campo.scrollIntoView({ behavior: "smooth", block: "center" })
+    campo.querySelector("input, button, [role='combobox']")?.focus({ preventScroll: true })
+  }, [activeStep, campoParaFocar])
+
+  const limparErrosValidacao = (...campos) => {
+    setErrosValidacao((errosAtuais) => {
+      const novosErros = { ...errosAtuais }
+      campos.forEach((campo) => delete novosErros[campo])
+      return novosErros
+    })
+  }
+
   const atualizarCampo = (campo, valor) => {
     setFormData((dadosAtuais) => ({ ...dadosAtuais, [campo]: valor }))
+    if (campo === "filiacaoPai" || campo === "filiacaoMae") {
+      const nomePai = campo === "filiacaoPai" ? valor : formData.filiacaoPai
+      const nomeMae = campo === "filiacaoMae" ? valor : formData.filiacaoMae
+      if (nomePai.trim() || nomeMae.trim()) limparErrosValidacao("filiacao")
+      return
+    }
+
+    if (campo === "responsavelTipo" && valor !== "Outro") {
+      limparErrosValidacao(campo, "responsavelOutro")
+      return
+    }
+    limparErrosValidacao(campo)
+  }
+
+  const atualizarOpcaoSemNumero = (details) => {
+    const semNumero = details.checked === true
+    setFormData((dadosAtuais) => ({
+      ...dadosAtuais,
+      semNumero,
+      numero: semNumero ? "" : dadosAtuais.numero,
+    }))
+    if (semNumero) limparErrosValidacao("numero")
   }
 
   const atualizarFotoSelecionada = (details) => {
@@ -98,6 +164,7 @@ function FormularioBase({
     fotoPreviewUrlRef.current = url
     setFotoPreviewUrl(url)
     setAjusteFoto({ x: 50, y: 50, zoom: 1 })
+    if (foto) limparErrosValidacao("foto")
     setDocumentosSelecionados((atuais) => ({
       ...atuais,
       foto: Boolean(foto),
@@ -105,37 +172,71 @@ function FormularioBase({
   }
 
   const gerarSolicitacao = () => {
-    const camposObrigatorios = [
-      "nome", "cpf", "nascimento", "responsavelNome",
-      "responsavelCpf", "tipoSanguineo", "telefoneEmergencia",
-      "rua", "numero", "bairro", "cidade", "estado",
-    ]
-    const camposVazios = camposObrigatorios.filter((campo) => !String(formData[campo]).trim())
-    const filiacaoInformada = formData.filiacaoPai.trim() || formData.filiacaoMae.trim()
+    const camposComProblema = []
+    const adicionarProblema = (campo, etapa, mensagem) => {
+      camposComProblema.push({ campo, etapa, mensagem })
+    }
+    const validarTexto = (campo, etapa, mensagem) => {
+      if (!String(formData[campo]).trim()) adicionarProblema(campo, etapa, mensagem)
+    }
 
-    if (formData.responsavelTipo === "Outro" && !formData.responsavelOutro.trim()) {
-      setErro("Informe qual é o vínculo do responsável.")
+    validarTexto("nome", 0, "Informe o nome completo do usuário.")
+    validarTexto("cpf", 0, "Informe o CPF.")
+    if (!formData.filiacaoPai.trim() && !formData.filiacaoMae.trim()) {
+      adicionarProblema("filiacao", 0, "Informe o nome do pai ou da mãe.")
+    }
+    validarTexto("nascimento", 0, "Informe a data de nascimento.")
+    validarTexto("tipoSanguineo", 0, "Selecione o tipo sanguíneo.")
+
+    if (!formData.responsavelTipo) {
+      adicionarProblema("responsavelTipo", 1, "Selecione quem é o responsável.")
+    }
+    validarTexto("responsavelNome", 1, "Informe o nome do responsável.")
+    validarTexto("responsavelCpf", 1, "Informe o CPF do responsável.")
+    validarTexto("telefoneEmergencia", 1, "Informe o telefone para emergências.")
+    if (formData.responsavelTipo === "Outro") {
+      validarTexto("responsavelOutro", 1, "Informe qual é o vínculo do responsável.")
+    }
+
+    const cepValido = formData.cep.replace(/\D/g, "").length === 8
+    if (!preencherEnderecoManual && (!cepValido || !enderecoEncontrado)) {
+      adicionarProblema(
+        "cep",
+        2,
+        erroCep || (cepValido
+          ? "Aguarde a consulta do CEP ou escolha preencher o endereço manualmente."
+          : "Informe um CEP válido ou escolha preencher o endereço manualmente."),
+      )
+    }
+    if (preencherEnderecoManual || enderecoEncontrado) {
+      validarTexto("rua", 2, "Informe a rua.")
+      if (!formData.semNumero) validarTexto("numero", 2, "Informe o número da casa ou marque “Sem número (S/N)”.")
+      validarTexto("bairro", 2, "Informe o bairro.")
+      validarTexto("cidade", 2, "Informe a cidade.")
+      validarTexto("estado", 2, "Informe o estado.")
+    }
+
+    if (!documentosSelecionados.laudo) {
+      adicionarProblema("laudo", 3, "Selecione o laudo médico.")
+    }
+    if (!documentosSelecionados.foto) {
+      adicionarProblema("foto", 3, "Selecione a foto 3x4.")
+    }
+    if (!declaracao) {
+      adicionarProblema("declaracao", 3, "Marque a declaração de veracidade.")
+    }
+
+    const novosErros = Object.fromEntries(
+      camposComProblema.map(({ campo, mensagem }) => [campo, mensagem]),
+    )
+    setErrosValidacao(novosErros)
+    if (camposComProblema.length > 0) {
+      const primeiroProblema = camposComProblema[0]
+      setActiveStep(primeiroProblema.etapa)
+      setCampoParaFocar(primeiroProblema.campo)
       return
     }
 
-    if (!preencherEnderecoManual && formData.cep.replace(/\D/g, "").length !== 8) {
-      setErro("Informe um CEP válido ou escolha preencher o endereço manualmente.")
-      return
-    }
-
-    if (camposVazios.length > 0 || !filiacaoInformada || !declaracao) {
-      setErro("Preencha os campos obrigatorios, informe ao menos um nome de filiacao e confirme a declaracao.")
-      return
-    }
-
-    if (!documentosSelecionados.laudo || !documentosSelecionados.foto) {
-      setValidacaoAnexosTentada(true)
-      setErro("Anexe o laudo médico e a foto 3x4 antes de gerar a solicitação.")
-      return
-    }
-
-    setValidacaoAnexosTentada(false)
-    setErro("")
     const solicitacao = {
       ...formData,
       filiacao: [
@@ -175,13 +276,14 @@ function FormularioBase({
         ...dadosAtuais,
         cep: valor,
         rua: data.logradouro || "",
+        semNumero: false,
+        complemento: data.complemento || "",
         bairro: data.bairro || "",
         cidade: data.localidade || "",
         estado: data.uf || "",
       }))
       setEnderecoEncontrado(true)
       setErroCep("")
-      setErro("")
     } catch {
       setEnderecoEncontrado(false)
       setErroCep("Não foi possível consultar o CEP. Tente novamente ou preencha o endereço manualmente.")
@@ -205,6 +307,12 @@ function FormularioBase({
     setSelectedUf(uf)
     atualizarCampo("naturalidadeUf", uf)
   }
+
+  const erroCampo = (campo) => errosValidacao[campo] && (
+    <Text color="red.600" fontSize="xs" role="alert">
+      {errosValidacao[campo]}
+    </Text>
+  )
 
   return (
 <>
@@ -270,25 +378,44 @@ function FormularioBase({
                 Preencha o formulário abaixo para gerar sua identificação
               </Card.Description>
             </Card.Header>
-          <Steps.Root size="sm" defaultStep={0} count={4}>
+          <Steps.Root
+            size="sm"
+            step={activeStep}
+            onStepChange={(details) => setActiveStep(details.step)}
+            count={4}
+          >
             <Card.Body minW="0">
               <Box h="400px" w="full" minW="0" overflow="auto">
-                <Steps.List w="prose" mb="4">
-                  {steps.map((step, index) => (
-                    <Steps.Item key={index} index={index} title={step.title}>
-                      <Steps.Indicator/>
-                      <Steps.Title >{step.title}</Steps.Title>
-                      <Steps.Separator />
-                    </Steps.Item>
-                  ))}
-                </Steps.List>
+                <Flex w="full" justifyContent="center" mb="4">
+                  <Steps.List w="fit-content">
+                    {steps.map((step, index) => (
+                      <Steps.Item key={index} index={index} title={step.title}>
+                        <Steps.Indicator/>
+                        <Steps.Title >{step.title}</Steps.Title>
+                        <Steps.Separator />
+                      </Steps.Item>
+                    ))}
+                  </Steps.List>
+                </Flex>
+                {Object.keys(errosValidacao).length > 0 && (
+                  <Box borderWidth="1px" borderColor="red.300" bg="red.50" borderRadius="md" p="3" mb="4" role="alert">
+                    <Text fontSize="sm" fontWeight="semibold" color="red.700">
+                      Confira os campos destacados antes de continuar:
+                    </Text>
+                    <Text fontSize="sm" color="red.700">
+                      {Object.keys(errosValidacao)
+                        .map((campo) => nomesCamposObrigatorios[campo])
+                        .join(", ")}
+                    </Text>
+                  </Box>
+                )}
 
                 <Stack w="full" minW="0">
                   {/* Step 0 — Identificação */}
                   <Steps.Content index={0}>
                     <Stack gap="4" w="full" minW="0">
                       <Stack direction={{ base: "column", md: "row" }} gap="4" w="full">
-                        <Field.Root flex="2" minW="0">
+                        <Field.Root flex="2" minW="0" data-validation-field="nome" invalid={Boolean(errosValidacao.nome)}>
                           <Field.Label>Nome completo do usuário</Field.Label>
                           <Input
                             value={formData.nome}
@@ -296,8 +423,9 @@ function FormularioBase({
                             placeholder="Digite o nome completo"
                             required
                           />
+                          {erroCampo("nome")}
                         </Field.Root>
-                        <Field.Root flex="1" minW="0">
+                        <Field.Root flex="1" minW="0" data-validation-field="cpf" invalid={Boolean(errosValidacao.cpf)}>
                           <Field.Label>CPF</Field.Label>
                           <IMaskInput
                             id="cpf"                            
@@ -307,10 +435,16 @@ function FormularioBase({
                             value={formData.cpf}
                             onAccept={(valor) => atualizarCampo("cpf", valor)}
                           />
+                          {erroCampo("cpf")}
                         </Field.Root>
                       </Stack>
 
-                      <Stack direction={{ base: "column", md: "row" }} gap="4" w="full">
+                      <Stack
+                        direction={{ base: "column", md: "row" }}
+                        gap="4"
+                        w="full"
+                        data-validation-field="filiacao"
+                      >
                         <Field.Root flex="1" minW="0">
                           <Field.Label>Nome do pai (opcional)</Field.Label>
                           <Input
@@ -327,7 +461,7 @@ function FormularioBase({
                             placeholder="Nome completo"
                           />
                         </Field.Root>
-                        <Field.Root flex="1" minW="0">
+                        <Field.Root flex="1" minW="0" data-validation-field="nascimento" invalid={Boolean(errosValidacao.nascimento)}>
                           <Field.Label>Data de nascimento</Field.Label>
                           <Input
                             type="date"
@@ -335,11 +469,13 @@ function FormularioBase({
                             onChange={(event) => atualizarCampo("nascimento", event.target.value)}
                             required
                           />
+                          {erroCampo("nascimento")}
                         </Field.Root>
                       </Stack>
                       <Text fontSize="xs" color="gray.600">
                         Informe ao menos um nome de filiação; o outro pode ficar em branco.
                       </Text>
+                      {erroCampo("filiacao")}
 
                       <Stack direction={{ base: "column", md: "row" }} gap="4" w="full">
                         <Field.Root flex="1" minW="0">
@@ -375,7 +511,12 @@ function FormularioBase({
                             <NativeSelect.Indicator />
                           </NativeSelect.Root>
                         </Field.Root>
-                        <Field.Root flex="1" minW="0">
+                        <Field.Root
+                          flex="1"
+                          minW="0"
+                          data-validation-field="tipoSanguineo"
+                          invalid={Boolean(errosValidacao.tipoSanguineo)}
+                        >
                           <Select.Root
                             collection={tipagem}
                             size="md"
@@ -405,6 +546,7 @@ function FormularioBase({
                               </Select.Positioner>
                             </Portal>
                           </Select.Root>
+                          {erroCampo("tipoSanguineo")}
                         </Field.Root>
                       </Stack>
                     </Stack>  
@@ -418,7 +560,12 @@ function FormularioBase({
                       <Stack gap="4">
                         <For each={["sm"]}>
                           {(size) => (
-                            <RadioCard.Root key={size} size={size} defaultValue="next">
+                            <RadioCard.Root
+                              key={size}
+                              size={size}
+                              value={items.find((item) => item.title === formData.responsavelTipo)?.value || ""}
+                              data-validation-field="responsavelTipo"
+                            >
                               <RadioCard.Label>Responsável</RadioCard.Label>
                               <HStack align="stretch" wrap="wrap">
                                 {items.map((item) => (
@@ -435,13 +582,17 @@ function FormularioBase({
                                   </RadioCard.Item>
                                 ))}
                               </HStack>
+                              {erroCampo("responsavelTipo")}
                             </RadioCard.Root>
                           )}
                         </For>
                       </Stack>
 
                       {formData.responsavelTipo === "Outro" && (
-                        <Field.Root>
+                        <Field.Root
+                          data-validation-field="responsavelOutro"
+                          invalid={Boolean(errosValidacao.responsavelOutro)}
+                        >
                           <Field.Label>Qual é o vínculo do responsável?</Field.Label>
                           <Input
                             value={formData.responsavelOutro}
@@ -449,11 +600,17 @@ function FormularioBase({
                             placeholder="Ex.: avó, tio, tutor legal"
                             required
                           />
+                          {erroCampo("responsavelOutro")}
                         </Field.Root>
                       )}
 
                       <Stack direction={{ base: "column", md: "row" }} gap="4" w="full">
-                        <Field.Root flex="1" minW="0">
+                        <Field.Root
+                          flex="1"
+                          minW="0"
+                          data-validation-field="responsavelNome"
+                          invalid={Boolean(errosValidacao.responsavelNome)}
+                        >
                           <Field.Label>Nome do responsável</Field.Label>
                           <Input
                             value={formData.responsavelNome}
@@ -461,8 +618,14 @@ function FormularioBase({
                             placeholder="Sua resposta"
                             required
                           />
+                          {erroCampo("responsavelNome")}
                         </Field.Root>
-                        <Field.Root flex="1" minW="0">
+                        <Field.Root
+                          flex="1"
+                          minW="0"
+                          data-validation-field="responsavelCpf"
+                          invalid={Boolean(errosValidacao.responsavelCpf)}
+                        >
                           <Field.Label>CPF do responsável.</Field.Label>
                           <IMaskInput
                             className="mascarados"
@@ -471,12 +634,17 @@ function FormularioBase({
                             value={formData.responsavelCpf}
                             onAccept={(valor) => atualizarCampo("responsavelCpf", valor)}
                           />
+                          {erroCampo("responsavelCpf")}
                         </Field.Root>
                       </Stack>
                       
                     
                       <Stack w="full">
-                        <Field.Root w="full">
+                        <Field.Root
+                          w="full"
+                          data-validation-field="telefoneEmergencia"
+                          invalid={Boolean(errosValidacao.telefoneEmergencia)}
+                        >
                           <Field.Label>Telefone para emergências</Field.Label>
                           <IMaskInput
                             className="mascarados"
@@ -485,6 +653,7 @@ function FormularioBase({
                             value={formData.telefoneEmergencia}
                             onAccept={(valor) => atualizarCampo("telefoneEmergencia", valor)}
                           />
+                          {erroCampo("telefoneEmergencia")}
                         </Field.Root>
                       </Stack>
                     </Stack>
@@ -499,7 +668,12 @@ function FormularioBase({
                         w="full"
                         alignItems={{ base: "stretch", sm: "flex-end" }}
                       >
-                        <Field.Root flex="1" minW="0">
+                        <Field.Root
+                          flex="1"
+                          minW="0"
+                          data-validation-field="cep"
+                          invalid={Boolean(errosValidacao.cep)}
+                        >
                           <Field.Label>CEP</Field.Label>
                           <IMaskInput
                             className="mascarados"
@@ -512,18 +686,22 @@ function FormularioBase({
                                 cep: valor,
                                 rua: "",
                                 numero: "",
+                                semNumero: false,
+                                complemento: "",
                                 bairro: "",
                                 cidade: "",
                                 estado: "",
                               }))
                               setEnderecoEncontrado(false)
                               setErroCep("")
+                              limparErrosValidacao("cep", "rua", "numero", "bairro", "cidade", "estado")
                               if (valor.replace(/\D/g, "").length === 8 && !preencherEnderecoManual) {
                                 handleBlur(valor)
                               }
                             }}
                           />
-                          {erroCep && (
+                          {erroCampo("cep")}
+                          {!errosValidacao.cep && erroCep && (
                             <Text color="red.600" fontSize="xs" role="alert">
                               {erroCep}
                             </Text>
@@ -535,6 +713,7 @@ function FormularioBase({
                             const preenchimentoManual = details.checked === true
                             setPreencherEnderecoManual(preenchimentoManual)
                             setErroCep("")
+                            if (preenchimentoManual) limparErrosValidacao("cep")
                             if (!preenchimentoManual && formData.cep.replace(/\D/g, "").length === 8) {
                               handleBlur(formData.cep)
                             }
@@ -556,46 +735,138 @@ function FormularioBase({
                       {(enderecoEncontrado || preencherEnderecoManual) && (
                         <Stack gap="4">
                           <Stack direction={{ base: "column", md: "row" }} gap="4" w="full">
-                            <Field.Root flex="2" minW="0">
+                            <Field.Root
+                              flex="1"
+                              minW="0"
+                              data-validation-field="rua"
+                              invalid={Boolean(errosValidacao.rua)}
+                            >
                               <Field.Label>Rua</Field.Label>
                               <Input
                                 placeholder="Rua"
                                 value={formData.rua}
                                 onChange={(event) => atualizarCampo("rua", event.target.value)}
                               />
+                              {erroCampo("rua")}
                             </Field.Root>
-                            <Field.Root flex="1" minW="0">
-                              <Field.Label>Nº da casa</Field.Label>
-                              <Input
-                                placeholder="Nº"
-                                value={formData.numero}
-                                onChange={(event) => atualizarCampo("numero", event.target.value)}
-                              />
-                            </Field.Root>
-                            <Field.Root flex="2" minW="0">
+                            <Stack
+                              direction={{ base: "column", sm: "row" }}
+                              flexShrink="0"
+                              gap="2"
+                              alignItems="flex-start"
+                            >
+                              <Box
+                                w="160px"
+                                flexShrink="0"
+                                data-validation-field="numero"
+                              >
+                                <Text id="numero-label" display="block" fontSize="sm" fontWeight="medium" mb="1">
+                                  Nº da casa
+                                </Text>
+                                {formData.semNumero ? (
+                                  <Checkbox.Root
+                                    checked
+                                    size="sm"
+                                    w="full"
+                                    h="40px"
+                                    px="3"
+                                    borderWidth="1px"
+                                    borderColor="blue.400"
+                                    borderRadius="md"
+                                    bg="blue.50"
+                                    aria-label="Sem número. Desmarque para informar o número da casa."
+                                    onCheckedChange={atualizarOpcaoSemNumero}
+                                  >
+                                    <Checkbox.HiddenInput />
+                                    <Checkbox.Control />
+                                    <Checkbox.Label>Sem número</Checkbox.Label>
+                                  </Checkbox.Root>
+                                ) : (
+                                  <>
+                                    <Input
+                                      id="numero"
+                                      aria-labelledby="numero-label"
+                                      placeholder="Nº"
+                                      value={formData.numero}
+                                      aria-invalid={Boolean(errosValidacao.numero)}
+                                      onChange={(event) => atualizarCampo("numero", event.target.value)}
+                                    />
+                                    {erroCampo("numero")}
+                                  </>
+                                )}
+                              </Box>
+                              {!formData.semNumero && (
+                                <Checkbox.Root
+                                  checked={false}
+                                  size="sm"
+                                  flexShrink="0"
+                                  whiteSpace="nowrap"
+                                  mt={{ base: "2", sm: "6" }}
+                                  px="2"
+                                  py="1"
+                                  borderWidth="1px"
+                                  borderColor="gray.200"
+                                  borderRadius="md"
+                                  bg="gray.50"
+                                  aria-label="Marcar endereço sem número; exibir S/N na carteirinha"
+                                  onCheckedChange={atualizarOpcaoSemNumero}
+                                >
+                                  <Checkbox.HiddenInput />
+                                  <Checkbox.Control />
+                                  <Checkbox.Label>Sem número</Checkbox.Label>
+                                </Checkbox.Root>
+                              )}
+                            </Stack>
+                            <Field.Root
+                              flex="1"
+                              minW="0"
+                              data-validation-field="bairro"
+                              invalid={Boolean(errosValidacao.bairro)}
+                            >
                               <Field.Label>Bairro</Field.Label>
                               <Input
                                 placeholder="Bairro"
                                 value={formData.bairro}
                                 onChange={(event) => atualizarCampo("bairro", event.target.value)}
                               />
+                              {erroCampo("bairro")}
                             </Field.Root>
                           </Stack>
                           <Stack direction={{ base: "column", md: "row" }} gap="4" w="full">
-                            <Field.Root flex="2" minW="0">
+                            <Field.Root
+                              flex="2"
+                              minW="0"
+                              data-validation-field="cidade"
+                              invalid={Boolean(errosValidacao.cidade)}
+                            >
                               <Field.Label>Cidade</Field.Label>
                               <Input
                                 placeholder="Cidade"
                                 value={formData.cidade}
                                 onChange={(event) => atualizarCampo("cidade", event.target.value)}
                               />
+                              {erroCampo("cidade")}
                             </Field.Root>
-                            <Field.Root flex="1" minW="0">
+                            <Field.Root
+                              flex="1"
+                              minW="0"
+                              data-validation-field="estado"
+                              invalid={Boolean(errosValidacao.estado)}
+                            >
                               <Field.Label>Estado</Field.Label>
                               <Input
                                 placeholder="Estado"
                                 value={formData.estado}
                                 onChange={(event) => atualizarCampo("estado", event.target.value)}
+                              />
+                              {erroCampo("estado")}
+                            </Field.Root>
+                            <Field.Root flex="2.5" minW="0">
+                              <Field.Label>Complemento ou referência (opcional)</Field.Label>
+                              <Input
+                                placeholder="Quadra/lote, bloco, casa dos fundos"
+                                value={formData.complemento}
+                                onChange={(event) => atualizarCampo("complemento", event.target.value)}
                               />
                             </Field.Root>
                           </Stack>
@@ -610,7 +881,14 @@ function FormularioBase({
                         Anexe os documentos necessários para a solicitação.
                       </Text>
                       <Stack direction={{ base: "column", md: "row" }} align="stretch" gap="3">
-                        <Box flex="1" minW="0" borderWidth="1px" borderRadius="md" p="3">
+                        <Box
+                          flex="1"
+                          minW="0"
+                          borderWidth="1px"
+                          borderRadius="md"
+                          p="3"
+                          data-validation-field="laudo"
+                        >
                           <Stack gap="2">
                             <Text fontSize="sm" fontWeight="semibold">Laudo médico</Text>
                             <Text fontSize="xs" color="gray.600">PDF ou imagem</Text>
@@ -618,10 +896,14 @@ function FormularioBase({
                               accept={["application/pdf", "image/*"]}
                               w="full"
                               minW="0"
-                              onFileChange={(details) => setDocumentosSelecionados((atuais) => ({
-                                ...atuais,
-                                laudo: details.acceptedFiles.length > 0,
-                              }))}
+                              onFileChange={(details) => {
+                                const laudoSelecionado = details.acceptedFiles.length > 0
+                                setDocumentosSelecionados((atuais) => ({
+                                  ...atuais,
+                                  laudo: laudoSelecionado,
+                                }))
+                                if (laudoSelecionado) limparErrosValidacao("laudo")
+                              }}
                             >
                           <FileUpload.HiddenInput />
                           <FileUpload.Trigger asChild>
@@ -631,9 +913,17 @@ function FormularioBase({
                           </FileUpload.Trigger>
                           <FileUpload.List />
                         </FileUpload.Root>
+                            {erroCampo("laudo")}
                           </Stack>
                         </Box>
-                        <Box flex="1" minW="0" borderWidth="1px" borderRadius="md" p="3">
+                        <Box
+                          flex="1"
+                          minW="0"
+                          borderWidth="1px"
+                          borderRadius="md"
+                          p="3"
+                          data-validation-field="foto"
+                        >
                           <Stack gap="2">
                             <Text fontSize="sm" fontWeight="semibold">Foto 3x4</Text>
                             <Text fontSize="xs" color="gray.600">Imagem</Text>
@@ -651,17 +941,10 @@ function FormularioBase({
                           </FileUpload.Trigger>
                           <FileUploadList />
                         </FileUpload.Root>
+                            {erroCampo("foto")}
                           </Stack>
                         </Box>
                       </Stack>
-                      {validacaoAnexosTentada &&
-                        (!documentosSelecionados.laudo || !documentosSelecionados.foto) && (
-                          <Text color="red.600" fontSize="sm" role="alert">
-                            Selecione {!documentosSelecionados.laudo && "o laudo médico"}
-                            {!documentosSelecionados.laudo && !documentosSelecionados.foto && " e "}
-                            {!documentosSelecionados.foto && "a foto 3x4"} para continuar.
-                          </Text>
-                        )}
                       <Text fontSize="xs" color="gray.600">
                         Neste protótipo, os arquivos ficam apenas selecionados durante o preenchimento; o envio e o armazenamento ainda não estão integrados.
                       </Text>
@@ -687,8 +970,14 @@ function FormularioBase({
                           <strong>artigo 299 do Código Penal Brasileiro.</strong>
                           </Text>
                           <Checkbox.Root
+                            data-validation-field="declaracao"
+                            className={errosValidacao.declaracao ? "checkbox-obrigatoria-pendente" : undefined}
                             checked={declaracao}
-                            onCheckedChange={(details) => setDeclaracao(details.checked)}
+                            onCheckedChange={(details) => {
+                              const confirmada = details.checked === true
+                              setDeclaracao(confirmada)
+                              if (confirmada) limparErrosValidacao("declaracao")
+                            }}
                           >
                             <Checkbox.HiddenInput />
                             <Checkbox.Control />
@@ -696,17 +985,13 @@ function FormularioBase({
                               Declaro que as informações conferem com meus documentos oficiais.
                             </Checkbox.Label>
                           </Checkbox.Root>
+                          {erroCampo("declaracao")}
                         </Stack>
                       </Box>
                     </Stack>
                   </Steps.Content>
                   <Steps.CompletedContent>
                     <Stack h="200px" justify="center" align="center">
-                      {erro && (
-                        <Text color="red.600" textAlign="center">
-                          {erro}
-                        </Text>
-                      )}
                       <Button
                         onClick={gerarSolicitacao}
                         fontSize="40px"

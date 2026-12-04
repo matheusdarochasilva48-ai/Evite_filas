@@ -18,7 +18,8 @@ function formatarDataNascimento(valor) {
 
 function montarEndereco(dados) {
   return [
-    dados.rua && `${dados.rua}${dados.numero ? `, ${dados.numero}` : ""}`,
+    dados.rua && `${dados.rua}${dados.semNumero ? ", S/N" : dados.numero ? `, ${dados.numero}` : ""}`,
+    dados.complemento,
     dados.bairro,
     [dados.cidade, dados.estado].filter(Boolean).join(" - "),
     dados.cep,
@@ -177,8 +178,8 @@ function CarteirinhaPreview({
       ]
     : [
         { nome: "usuario", valor: dados.nome || "Nome do usuário", classe: "carteirinha-preview-name", posicao: { left: "10%", top: "49%", width: "80%", textAlign: "center" } },
-        { nome: "cid", valor: "A validar", posicao: { left: "7%", top: "59.1%", width: "31%" } },
-        { nome: "condicao", valor: "Após análise do laudo", posicao: { left: "47%", top: "59.1%", width: "45%" } },
+        { nome: "cid", valor: "A validar", posicao: { left: "7%", top: "60.5%", width: "31%" } },
+        { nome: "condicao", valor: "Após análise do laudo", posicao: { left: "47%", top: "60.5%", width: "45%" } },
         { nome: "nascimento", valor: localEData, posicao: { left: "7%", top: "68.2%", width: "63%" } },
         { nome: "sangue", valor: dados.tipoSanguineo || "Fator RH", posicao: { left: "75%", top: "68.2%", width: "17%" } },
         { nome: "cpf", valor: dados.cpf || "CPF", posicao: { left: "7%", top: "76.3%", width: "34%" } },
@@ -186,7 +187,7 @@ function CarteirinhaPreview({
 
   const camposVerso = [
     { nome: "responsavel", valor: dados.responsavelNome || "Nome completo", posicao: { left: "8%", top: "20.8%", width: "84%" } },
-    { nome: "endereco", valor: montarEndereco(dados), posicao: { left: "8%", top: "29.8%", width: "84%", height: "9%" } },
+    { nome: "endereco", valor: montarEndereco(dados), classe: "carteirinha-preview-address", posicao: { left: "8%", top: "29.8%", width: "84%", height: "12%" } },
     { nome: "cpf", valor: dados.responsavelCpf || "CPF do responsável", posicao: { left: "7%", top: "43%", width: "38%" } },
     { nome: "telefone", valor: dados.telefoneEmergencia || "Telefone para emergências", classe: "carteirinha-preview-phone", posicao: { left: "10%", top: "82.4%", width: "80%", textAlign: "center" } },
   ]

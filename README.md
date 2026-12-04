@@ -46,6 +46,8 @@ O protótipo já possui:
 - Consulta automática de endereço pela API ViaCEP
 - Exibição do endereço apenas após consulta do CEP; campos retornados ficam editáveis
 - Opção de preenchimento manual para quem não sabe o CEP
+- Opção “Sem número (S/N)” no endereço, exibida na prévia da carteirinha e dispensada na validação do número
+- Campo opcional de complemento/referência, como quadra e lote, também exibido na prévia
 - Campo de tipo sanguíneo na etapa de identificação
 - Campos controlados no formulário compartilhado
 - Validação dos campos obrigatórios antes da geração da solicitação
@@ -167,7 +169,7 @@ O servidor foi configurado para usar a porta `3000` no arquivo `vite.config.js`.
 | Seleção e validação obrigatória dos anexos | Concluído no protótipo |
 | Linha do tempo de acompanhamento | Concluído visualmente; dados reais pendentes |
 | Upload persistente de documentos | Pendente |
-| Envio da carteirinha (WhatsApp/e-mail) | Pendente |
+| Envio de atualizacao sobre o andamento da carteirinha (WhatsApp/e-mail) | Pendente |
 | Autenticação (Supabase) | Pendente |
 | Banco de dados (Supabase) | Pendente |
 | Pré-visualização dinâmica da carteirinha | Concluída no protótipo; impressão oficial restrita à Secretaria |
