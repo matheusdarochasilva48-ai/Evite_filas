@@ -164,10 +164,12 @@ function ConvitesEquipe() {
       })
       const link = `${window.location.origin}/ativar#${parametros.toString()}`
       const mensagem = [
-        "Olá! Para acompanhar o andamento da sua solicitação e consultar as informações da sua carteirinha, acesse o link abaixo e crie sua senha para entrar no portal.",
-        "Se você já tem uma conta, use sua senha atual. Este convite é válido por 7 dias:",
+        `*Protocolo:* ${data.protocolo}`,
+        `*Código:* ${data.codigo}`,
+        "",
+        "Crie sua senha de acesso e acompanhe o andamento da sua carteirinha clicando no link a seguir:",
         link,
-      ].join("\n\n")
+      ].join("\n")
       setConvite({
         ...data,
         link,
