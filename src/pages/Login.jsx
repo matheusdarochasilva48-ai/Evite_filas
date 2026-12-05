@@ -94,7 +94,7 @@ function Login() {
             Selecione o tipo de acesso. Solicitantes usam o WhatsApp informado no pedido; a equipe usa o e-mail cadastrado.
           </Card.Description>
         </Card.Header>
-        <form onSubmit={entrar}>
+        <form onSubmit={entrar} autoComplete="off">
           <Card.Body>
             <Stack gap="4" w="full">
               <Field.Root>
@@ -128,7 +128,7 @@ function Login() {
                   ? (
                     <Input
                       type="email"
-                      autoComplete="username"
+                      autoComplete="off"
                       placeholder="email@exemplo.com"
                       value={email}
                       onChange={(event) => setEmail(event.target.value)}
@@ -140,7 +140,7 @@ function Login() {
                       className="mascarados"
                       mask="+55 (00) 00000 - 0000"
                       type="tel"
-                      autoComplete="tel"
+                      autoComplete="off"
                       placeholder="+55 (00) 00000 - 0000"
                       value={telefone}
                       onAccept={(valor) => setTelefone(valor)}
@@ -151,7 +151,7 @@ function Login() {
               <Field.Root>
                 <Field.Label>Senha</Field.Label>
                 <PasswordInput
-                  autoComplete="current-password"
+                  autoComplete="off"
                   value={senha}
                   onChange={(event) => setSenha(event.target.value)}
                   visible={visible}
