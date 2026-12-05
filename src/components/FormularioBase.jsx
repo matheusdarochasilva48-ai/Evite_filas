@@ -1,7 +1,6 @@
-import FileUploadList from "./FileUploadList"
 import CarteirinhaPreview from "./CarteirinhaPreview"
-import { Box, Button, Card, createListCollection, NativeSelect, Checkbox, For, Field, FileUpload, HStack, Input, Portal, RadioCard, Stack, Select, Steps, SkipNavLink, Text, Flex } from '@chakra-ui/react'
-import { LuFileImage} from "react-icons/lu"
+import { Box, Button, Card, createListCollection, NativeSelect, Checkbox, Dialog, For, Field, FileUpload, HStack, Input, Portal, RadioCard, Stack, Select, Steps, SkipNavLink, Text, Flex } from '@chakra-ui/react'
+import { LuCamera, LuFileImage } from "react-icons/lu"
 import { HiUpload } from "react-icons/hi"
 import { IMaskInput } from 'react-imask'
 import { useState, useEffect, useRef } from 'react'
@@ -93,7 +92,10 @@ function FormularioBase({
   })
   const [fotoPreviewUrl, setFotoPreviewUrl] = useState("")
   const fotoPreviewUrlRef = useRef("")
+  const fotoGaleriaInputRef = useRef(null)
+  const fotoCameraInputRef = useRef(null)
   const [ajusteFoto, setAjusteFoto] = useState({ x: 50, y: 50, zoom: 1 })
+  const [avisoConfirmado, setAvisoConfirmado] = useState(false)
   const [formData, setFormData] = useState({
     nome: "",
     cpf: "",
@@ -189,6 +191,16 @@ function FormularioBase({
     }))
   }
 
+  const selecionarFotoDoInput = (event) => {
+    const foto = event.currentTarget.files?.[0]
+    if (foto) atualizarFotoSelecionada({ acceptedFiles: [foto] })
+    event.currentTarget.value = ""
+  }
+
+  const limparFotoSelecionada = () => {
+    atualizarFotoSelecionada({ acceptedFiles: [] })
+  }
+
   const gerarSolicitacao = async () => {
     const camposComProblema = []
     const adicionarProblema = (campo, etapa, mensagem) => {
@@ -277,6 +289,7 @@ function FormularioBase({
         tipoCarteirinha,
         dados: {
           ...formData,
+          ajusteFoto,
           preencherEnderecoManual,
           declaracao,
         },
@@ -366,24 +379,68 @@ function FormularioBase({
 
   return (
 <>
+    <Dialog.Root
+      open={!avisoConfirmado}
+      closeOnEscape={false}
+      closeOnInteractOutside={false}
+    >
+      <Portal>
+        <Dialog.Backdrop />
+        <Dialog.Positioner>
+          <Dialog.Content mx="4" maxW="lg">
+            <Dialog.Header>
+              <Dialog.Title>Antes de começar</Dialog.Title>
+            </Dialog.Header>
+            <Dialog.Body>
+              <Stack gap="4">
+                <Text>
+                  Confira com atenção todos os dados e a pré-visualização da
+                  carteirinha antes de enviar. Depois que ela for emitida, não
+                  será possível reclamar de erros de preenchimento.
+                </Text>
+                <Checkbox.Root
+                  checked={avisoConfirmado}
+                  onCheckedChange={(details) => {
+                    setAvisoConfirmado(details.checked === true)
+                  }}
+                >
+                  <Checkbox.HiddenInput />
+                  <Checkbox.Control />
+                  <Checkbox.Label>Li e estou ciente</Checkbox.Label>
+                </Checkbox.Root>
+              </Stack>
+            </Dialog.Body>
+            <Dialog.Footer>
+              <Button
+                colorPalette="blue"
+                disabled={!avisoConfirmado}
+                onClick={() => setAvisoConfirmado(true)}
+              >
+                Continuar
+              </Button>
+            </Dialog.Footer>
+          </Dialog.Content>
+        </Dialog.Positioner>
+      </Portal>
+    </Dialog.Root>
 
     <Box>
       <SkipNavLink>Skip to Content</SkipNavLink>
 
       {/* Simulated header with multiple navigation items */}
       
-        <Box bg="gray.800" p="4" mb="1">
+        <Box bg="gray.800" px={{ base: "2", md: "4" }} py={{ base: "2", md: "4" }} mb="1">
           
           
-            <HStack wrap="wrap" justify="end" gap="0.5">
-              <Button asChild colorPalette="blue" variant="solid">
+            <HStack w="full" minW="0" wrap="nowrap" justify="space-between" gap={{ base: "1", md: "2" }}>
+              <Button asChild flex="1" minW="0" size="sm" px={{ base: "1", md: "4" }} fontSize={{ base: "xs", md: "sm" }} whiteSpace="nowrap" colorPalette="blue" variant="solid">
                 <Link to="/Home">
                   <ImHome />Início
                 </Link>
               </Button>
-              <Button colorPalette="blue" variant="solid"> <HiDotsCircleHorizontal />Sobre</Button>
-              <Button colorPalette="blue" variant="solid" > <RiServiceLine /> Serviços</Button>
-              <Button colorPalette="blue" variant="solid"> <RiCustomerService2Fill /> Contatos</Button>
+              <Button flex="1" minW="0" size="sm" px={{ base: "1", md: "4" }} fontSize={{ base: "xs", md: "sm" }} whiteSpace="nowrap" colorPalette="blue" variant="solid"><HiDotsCircleHorizontal />Sobre</Button>
+              <Button flex="1" minW="0" size="sm" px={{ base: "1", md: "4" }} fontSize={{ base: "xs", md: "sm" }} whiteSpace="nowrap" colorPalette="blue" variant="solid"><RiServiceLine /> Serviços</Button>
+              <Button flex="1" minW="0" size="sm" px={{ base: "1", md: "4" }} fontSize={{ base: "xs", md: "sm" }} whiteSpace="nowrap" colorPalette="blue" variant="solid"><RiCustomerService2Fill /> Contatos</Button>
             
             </HStack>
           
@@ -450,7 +507,9 @@ function FormularioBase({
                       fontWeight="semibold"
                       mb="1"
                     >
-                      Etapa {activeStep + 1} de {steps.length}: {steps[activeStep]?.title}
+                      {activeStep >= steps.length
+                        ? `Etapas concluídas: ${steps.length} de ${steps.length}`
+                        : `Etapa ${activeStep + 1} de ${steps.length}: ${steps[activeStep]?.title}`}
                     </Text>
                     <Steps.List w={{ base: "full", sm: "fit-content" }} minW="0">
                     {steps.map((step, index) => (
@@ -753,7 +812,7 @@ function FormularioBase({
                             onAccept={(valor) => atualizarCampo("whatsappContato", valor)}
                           />
                           <Text color="gray.600" fontSize="xs">
-                            Se informado, esse número será usado para entrar no portal e receber o convite. Sem WhatsApp, a equipe fará o atendimento presencialmente.
+                            Use este número para contato e para receber o convite. O acesso ao portal é feito pelo CPF do titular. Sem WhatsApp, a equipe fará o atendimento presencialmente.
                           </Text>
                           {erroCampo("whatsappContato")}
                         </Field.Root>
@@ -1073,27 +1132,53 @@ function FormularioBase({
                           <Stack gap="2">
                             <Text fontSize="sm" fontWeight="semibold">Foto 3x4</Text>
                             <Text fontSize="xs" color="gray.600">Imagem</Text>
-                            <FileUpload.Root
-                              accept={["image/jpeg", "image/png", "image/webp"]}
-                              w="full"
-                              minW="0"
-                              onFileChange={atualizarFotoSelecionada}
-                            >
-                          <FileUpload.HiddenInput />
-                          <FileUpload.Trigger asChild>
-                            <Button variant="outline" size="sm" w="full">
-                              <LuFileImage /> Selecionar foto
-                            </Button>
-                          </FileUpload.Trigger>
-                          <FileUploadList />
-                        </FileUpload.Root>
+                            <input
+                              ref={fotoGaleriaInputRef}
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              hidden
+                              onChange={selecionarFotoDoInput}
+                            />
+                            <input
+                              ref={fotoCameraInputRef}
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              capture="user"
+                              hidden
+                              onChange={selecionarFotoDoInput}
+                            />
+                            <Stack direction={{ base: "column", sm: "row" }} gap="2">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                flex="1"
+                                onClick={() => fotoGaleriaInputRef.current?.click()}
+                              >
+                                <LuFileImage /> Escolher da galeria
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                flex="1"
+                                onClick={() => fotoCameraInputRef.current?.click()}
+                              >
+                                <LuCamera /> Tirar foto
+                              </Button>
+                            </Stack>
+                            {arquivosSelecionados.foto && (
+                              <Flex alignItems="center" justifyContent="space-between" gap="2">
+                                <Text fontSize="xs" flex="1" overflowWrap="anywhere">
+                                  {arquivosSelecionados.foto.name}
+                                </Text>
+                                <Button size="xs" variant="ghost" onClick={limparFotoSelecionada}>
+                                  Remover
+                                </Button>
+                              </Flex>
+                            )}
                             {erroCampo("foto")}
                           </Stack>
                         </Box>
                       </Stack>
-                      <Text fontSize="xs" color="gray.600">
-                        Os anexos serão enviados para armazenamento privado após a configuração do backend.
-                      </Text>
                       <Box bg="gray.50" borderRadius="md" p="3">
                         <Stack gap="2">
                           <Text fontSize="sm" fontWeight="semibold">

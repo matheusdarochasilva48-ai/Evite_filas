@@ -116,7 +116,8 @@ function Login() {
 
   return (
     <Flex
-      w="100vw"
+      w="full"
+      minW="0"
       minH="100vh"
       justifyContent="center"
       alignItems="center"

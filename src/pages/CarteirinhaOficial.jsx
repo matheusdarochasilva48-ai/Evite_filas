@@ -1,0 +1,147 @@
+import { useEffect, useState } from "react"
+import { useNavigate, useParams } from "react-router-dom"
+import { Box, Button, Flex, Spinner, Stack, Text } from "@chakra-ui/react"
+import cipteaFrente from "../assets/Ciptea frente.png"
+import cipteaVerso from "../assets/Ciptea verso.png"
+import girassolFrente from "../assets/Girassol frente.png"
+import girassolVerso from "../assets/Girassol verso.png"
+import CarteirinhaPreview from "../components/CarteirinhaPreview"
+import { getSupabaseClient } from "../lib/supabase"
+
+const imagensPorTipo = {
+  ciptea: { frente: cipteaFrente, verso: cipteaVerso },
+  girassol: { frente: girassolFrente, verso: girassolVerso },
+}
+
+async function mensagemDoErro(error) {
+  const response = error?.context
+  if (response && typeof response.clone === "function") {
+    try {
+      const body = await response.clone().json()
+      if (typeof body.error === "string") return body.error
+    } catch {
+      // A função pode retornar uma resposta que não seja JSON.
+    }
+  }
+  return error instanceof Error && error.message
+    ? error.message
+    : "Não foi possível carregar a carteirinha."
+}
+
+function CarteirinhaOficial() {
+  const { id } = useParams()
+  const navigate = useNavigate()
+  const [cartao, setCartao] = useState(null)
+  const [carregando, setCarregando] = useState(true)
+  const [erro, setErro] = useState("")
+
+  useEffect(() => {
+    let ativo = true
+    const carregar = async () => {
+      try {
+        const supabase = getSupabaseClient()
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
+        if (sessionError) throw sessionError
+        if (!sessionData.session) {
+          navigate("/login", { replace: true })
+          return
+        }
+
+        const { data, error: cardError } = await supabase.functions.invoke(
+          "get-applicant-card",
+          { body: { id } },
+        )
+        if (cardError) {
+          throw new Error(await mensagemDoErro(cardError))
+        }
+        if (
+          !data?.solicitacao ||
+          typeof data.fotoUrl !== "string" ||
+          typeof data.qrUrl !== "string"
+        ) {
+          throw new Error("O serviço não retornou os dados da carteirinha.")
+        }
+        if (ativo) setCartao(data)
+      } catch (error) {
+        if (ativo) setErro(
+          error instanceof Error ? error.message : "Não foi possível carregar a carteirinha.",
+        )
+      } finally {
+        if (ativo) setCarregando(false)
+      }
+    }
+    carregar()
+    return () => {
+      ativo = false
+    }
+  }, [id, navigate])
+
+  const imagens = cartao
+    ? imagensPorTipo[cartao.solicitacao.tipoCarteirinha]
+    : null
+
+  return (
+    <Flex minH="100vh" bg="gray.50" justifyContent="center" p={{ base: 4, md: 8 }}>
+      <Stack w="full" maxW="3xl" gap="5">
+        <Flex justifyContent="space-between" alignItems="center" gap="3" wrap="wrap">
+          <Stack gap="1">
+            <Text textStyle="2xl" fontWeight="bold">Carteirinha finalizada</Text>
+            {cartao && (
+              <Text color="gray.600">
+                Protocolo: {cartao.solicitacao.protocolo}
+              </Text>
+            )}
+          </Stack>
+          <Flex gap="2" wrap="wrap">
+            <Button variant="outline" onClick={() => navigate(-1)}>Voltar</Button>
+            {cartao && (
+              <Button colorPalette="blue" onClick={() => window.print()}>
+              Imprimir / salvar como PDF
+              </Button>
+            )}
+          </Flex>
+        </Flex>
+
+        {carregando && (
+          <Flex alignItems="center" gap="3">
+            <Spinner size="sm" />
+            <Text>Carregando carteirinha...</Text>
+          </Flex>
+        )}
+        {erro && <Text color="red.600" role="alert">{erro}</Text>}
+        {cartao && imagens && (
+          <>
+            <Text color="gray.600" fontSize="sm">
+              Na janela de impressão, escolha “Salvar como PDF”. Frente e verso
+              serão impressos em páginas verticais de 54 × 85,4 mm.
+            </Text>
+            <Box p="3" borderWidth="1px" borderColor="orange.300" bg="orange.50" borderRadius="md">
+              <Text fontSize="sm">
+                O QR code da carteirinha abre o laudo médico sem senha. Qualquer
+                pessoa que tiver acesso ao cartão ou ao QR poderá visualizar o
+                documento.
+              </Text>
+            </Box>
+            <CarteirinhaPreview
+              tipo={cartao.solicitacao.tipoCarteirinha}
+              frenteSrc={imagens.frente}
+              versoSrc={imagens.verso}
+              dados={cartao.solicitacao.dados}
+              fotoSrc={cartao.fotoUrl}
+              ajusteFoto={cartao.solicitacao.dados.ajusteFoto}
+              modoOficial
+              qrValue={cartao.qrUrl}
+            />
+          </>
+        )}
+        {cartao && !imagens && (
+          <Text color="red.600" role="alert">
+            O modelo desta carteirinha não está disponível.
+          </Text>
+        )}
+      </Stack>
+    </Flex>
+  )
+}
+
+export default CarteirinhaOficial

@@ -1,5 +1,6 @@
 import { Box, Button, Image, Stack, Text } from "@chakra-ui/react"
 import { useRef, useState } from "react"
+import { QRCodeSVG } from "qrcode.react"
 import "./carteirinha-preview.css"
 
 function limitar(valor, minimo, maximo) {
@@ -34,6 +35,9 @@ function CardFace({
   onAjusteFotoChange,
   mostrarFoto = false,
   mostrarQrPendente = false,
+  qrValue = "",
+  mostrarMarcaDagua = true,
+  ajustavel = true,
   campos,
   className = "",
   ariaHidden = false,
@@ -104,19 +108,21 @@ function CardFace({
     <Box
       className={`carteirinha-preview-face ${className}`}
       onContextMenu={(event) => event.preventDefault()}
-      aria-label={`Pré-visualização: ${alt}`}
+      aria-label={alt}
       aria-hidden={ariaHidden}
     >
       <Image className="carteirinha-preview-art" src={src} alt={alt} draggable={false} />
       {mostrarFoto && (fotoSrc ? (
         <Box
           className="carteirinha-preview-photo-frame"
-          onPointerDown={iniciarAjusteFoto}
-          onPointerMove={moverAjusteFoto}
-          onPointerUp={encerrarAjusteFoto}
-          onPointerCancel={encerrarAjusteFoto}
+          onPointerDown={ajustavel ? iniciarAjusteFoto : undefined}
+          onPointerMove={ajustavel ? moverAjusteFoto : undefined}
+          onPointerUp={ajustavel ? encerrarAjusteFoto : undefined}
+          onPointerCancel={ajustavel ? encerrarAjusteFoto : undefined}
           role="group"
-          aria-label="Arraste a foto para reposicioná-la ou use dois dedos para ajustar o zoom"
+          aria-label={ajustavel
+            ? "Arraste a foto para reposicioná-la ou use dois dedos para ajustar o zoom"
+            : "Foto da carteirinha"}
         >
           <Image
             className="carteirinha-preview-photo"
@@ -135,6 +141,17 @@ function CardFace({
           <Box className="carteirinha-preview-photo-placeholder">Foto 3x4</Box>
         </Box>
       ))}
+      {qrValue && (
+        <Box className="carteirinha-preview-qr-placeholder" aria-label="QR code público do laudo">
+          <QRCodeSVG
+            value={qrValue}
+            size={256}
+            level="M"
+            includeMargin
+            style={{ width: "100%", height: "100%" }}
+          />
+        </Box>
+      )}
       {mostrarQrPendente && (
         <Box className="carteirinha-preview-qr-placeholder">
           <Text>QR do laudo</Text>
@@ -150,13 +167,15 @@ function CardFace({
           {campo.valor}
         </Box>
       ))}
-      <Box className="carteirinha-preview-watermark-layer" aria-hidden="true">
-        {Array.from({ length: 5 }, (_, index) => (
-          <Box className="carteirinha-preview-watermark" key={index}>
-            PRÉVIA — NÃO OFICIAL • PRÉVIA — NÃO OFICIAL
-          </Box>
-        ))}
-      </Box>
+      {mostrarMarcaDagua && (
+        <Box className="carteirinha-preview-watermark-layer" aria-hidden="true">
+          {Array.from({ length: 5 }, (_, index) => (
+            <Box className="carteirinha-preview-watermark" key={index}>
+              PRÉVIA — NÃO OFICIAL • PRÉVIA — NÃO OFICIAL
+            </Box>
+          ))}
+        </Box>
+      )}
     </Box>
   )
 }
@@ -169,6 +188,8 @@ function CarteirinhaPreview({
   fotoSrc,
   ajusteFoto,
   onAjusteFotoChange,
+  modoOficial = false,
+  qrValue = "",
 }) {
   const [ladoVisivel, setLadoVisivel] = useState("frente")
   const localNascimento = [dados.naturalidadeCidade, dados.naturalidadeUf]
@@ -185,8 +206,8 @@ function CarteirinhaPreview({
       ]
     : [
         { nome: "usuario", valor: dados.nome || "Nome do usuário", classe: "carteirinha-preview-name", posicao: { left: "10%", top: "49%", width: "80%", textAlign: "center" } },
-        { nome: "cid", valor: "A validar", posicao: { left: "7%", top: "60.5%", width: "31%" } },
-        { nome: "condicao", valor: "Após análise do laudo", posicao: { left: "47%", top: "60.5%", width: "45%" } },
+        { nome: "cid", valor: dados.cidsAprovados || "A validar", posicao: { left: "7%", top: "60.5%", width: "31%" } },
+        { nome: "condicao", valor: dados.condicaoAprovada || "Após análise do laudo", posicao: { left: "47%", top: "60.5%", width: "45%" } },
         { nome: "nascimento", valor: localEData, posicao: { left: "7%", top: "68.2%", width: "63%" } },
         { nome: "sangue", valor: dados.tipoSanguineo || "Fator RH", posicao: { left: "75%", top: "68.2%", width: "17%" } },
         { nome: "cpf", valor: dados.cpf || "CPF", posicao: { left: "7%", top: "76.3%", width: "34%" } },
@@ -198,6 +219,38 @@ function CarteirinhaPreview({
     { nome: "cpf", valor: dados.responsavelCpf || "CPF do responsável", posicao: { left: "7%", top: "43%", width: "38%" } },
     { nome: "telefone", valor: dados.telefoneEmergencia || "Telefone para emergências", classe: "carteirinha-preview-phone", posicao: { left: "10%", top: "82.4%", width: "80%", textAlign: "center" } },
   ]
+
+  if (modoOficial) {
+    const ajusteFinalFoto = ajusteFoto || { x: 50, y: 50, zoom: 1 }
+    return (
+      <Box
+        className="carteirinha-preview-section carteirinha-oficial-section"
+        aria-label="Carteirinha finalizada"
+      >
+        <Box className="carteirinha-oficial-pages">
+          <CardFace
+            className="carteirinha-oficial-page"
+            src={frenteSrc}
+            alt="Frente da carteirinha"
+            fotoSrc={fotoSrc}
+            ajusteFoto={ajusteFinalFoto}
+            mostrarFoto
+            mostrarMarcaDagua={false}
+            ajustavel={false}
+            campos={camposFrente}
+          />
+          <CardFace
+            className="carteirinha-oficial-page"
+            src={versoSrc}
+            alt="Verso da carteirinha"
+            qrValue={qrValue}
+            mostrarMarcaDagua={false}
+            campos={camposVerso}
+          />
+        </Box>
+      </Box>
+    )
+  }
 
   return (
     <Box className="carteirinha-preview-section">

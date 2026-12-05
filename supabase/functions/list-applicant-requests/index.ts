@@ -23,7 +23,7 @@ Deno.serve(async (request) => {
   const { data: requests, error } = await supabase
     .from("solicitacoes")
     .select(
-      "id, protocolo, status, criado_em, solicitante_user_id, whatsapp_contato, dados",
+      "id, protocolo, tipo_carteirinha, status, criado_em, solicitante_user_id, whatsapp_contato, dados",
     )
     .neq("status", "enviando_anexos")
     .order("criado_em", { ascending: false })
@@ -82,6 +82,13 @@ Deno.serve(async (request) => {
       criadoEm: solicitacao.criado_em,
       nome: typeof solicitacao.dados?.nome === "string"
         ? solicitacao.dados.nome
+        : "",
+      tipoCarteirinha: solicitacao.tipo_carteirinha,
+      cidsAprovados: typeof solicitacao.dados?.cidsAprovados === "string"
+        ? solicitacao.dados.cidsAprovados
+        : "",
+      condicaoAprovada: typeof solicitacao.dados?.condicaoAprovada === "string"
+        ? solicitacao.dados.condicaoAprovada
         : "",
       poloRetirada: typeof solicitacao.dados?.poloRetirada === "string"
         ? solicitacao.dados.poloRetirada

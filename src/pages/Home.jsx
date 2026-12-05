@@ -103,6 +103,13 @@ function Home() {
                   <Badge>TEA</Badge>
                   <Badge>CID F84</Badge>
                 </HStack>
+                <Box mt="3" p="3" bg="blue.50" borderRadius="md">
+                  <Text fontSize="sm" fontWeight="semibold" color="blue.800">
+                    A CIPTEA inclui somente o CID F84 (TEA). Não é possível incluir
+                    outros CIDs nesta carteirinha. Para solicitar uma carteirinha
+                    com mais de um CID, escolha a Carteirinha Girassol.
+                  </Text>
+                </Box>
               </Card.Body>
             </Card.Root>
           </Link>
@@ -125,6 +132,11 @@ function Home() {
                   <Text>
                     A CIPTEA é destinada a pessoas com diagnóstico de Transtorno do Espectro Autista (TEA).
                     Para solicitar, é necessário apresentar laudo médico que informe o diagnóstico.
+                  </Text>
+                  <Text fontWeight="semibold">
+                    A carteirinha CIPTEA contém somente o CID F84 (TEA). Se precisar
+                    de uma carteirinha com mais de um CID, solicite a Carteirinha
+                    Girassol.
                   </Text>
                   <Text>
                     A documentação será analisada pela equipe responsável. Se você possui esse laudo,

@@ -15,6 +15,12 @@ verify_jwt = true
 [functions.get-applicant-attachments]
 verify_jwt = true
 
+[functions.get-applicant-card]
+verify_jwt = true
+
+[functions.get-public-report]
+verify_jwt = false
+
 [functions.delete-applicant-request]
 verify_jwt = true
 

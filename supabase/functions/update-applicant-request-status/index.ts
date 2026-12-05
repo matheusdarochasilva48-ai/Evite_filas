@@ -5,6 +5,7 @@ const transicoes: Record<string, string[]> = {
   recebida: ["em_analise", "recusada"],
   em_analise: ["aprovada", "recusada"],
   aprovada: ["emitida"],
+  emitida: ["disponivel_para_retirada"],
 };
 
 Deno.serve(async (request) => {
@@ -49,7 +50,7 @@ Deno.serve(async (request) => {
 
   const { data: atual, error: leituraError } = await supabase
     .from("solicitacoes")
-    .select("status")
+    .select("status, qr_token, tipo_carteirinha, dados")
     .eq("id", id)
     .maybeSingle();
   if (leituraError) {
@@ -62,15 +63,63 @@ Deno.serve(async (request) => {
   if (!atual) {
     return jsonResponse({ error: "Solicitação não encontrada." }, 404);
   }
-  if (!transicoes[atual.status]?.includes(novoStatus)) {
+  const estadoComCartao = [
+    "aprovada",
+    "emitida",
+    "disponivel_para_retirada",
+  ].includes(atual.status);
+  const atualizacaoDeCartao =
+    atual.status === novoStatus &&
+    estadoComCartao &&
+    atual.tipo_carteirinha === "girassol";
+  if (!transicoes[atual.status]?.includes(novoStatus) && !atualizacaoDeCartao) {
     return jsonResponse({
       error: "Essa mudança de status não é permitida.",
     }, 409);
   }
 
+  const dadosAtualizacao: {
+    status: string;
+    qr_token?: string;
+    dados?: Record<string, unknown>;
+  } = {
+    status: novoStatus,
+  };
+  const precisaDadosGirassol = atual.tipo_carteirinha === "girassol" &&
+    (novoStatus === "aprovada" || atualizacaoDeCartao);
+  if (precisaDadosGirassol) {
+    const cidsAprovados = typeof body.cidsAprovados === "string"
+      ? body.cidsAprovados.trim().slice(0, 120)
+      : "";
+    const condicaoAprovada = typeof body.condicaoAprovada === "string"
+      ? body.condicaoAprovada.trim().slice(0, 160)
+      : "";
+    if (!cidsAprovados || !condicaoAprovada) {
+      return jsonResponse({
+        error: "Informe os CID(s) e a condição conferidos no laudo.",
+      }, 400);
+    }
+    if (
+      !atual.dados ||
+      typeof atual.dados !== "object" ||
+      Array.isArray(atual.dados)
+    ) {
+      console.error("Dados inválidos para atualizar a carteirinha:", id);
+      return jsonResponse({ error: "Não foi possível atualizar a carteirinha." }, 500);
+    }
+    dadosAtualizacao.dados = {
+      ...atual.dados,
+      cidsAprovados,
+      condicaoAprovada,
+    };
+  }
+  if (novoStatus === "aprovada" && !atual.qr_token) {
+    dadosAtualizacao.qr_token = crypto.randomUUID();
+  }
+
   const { data: atualizada, error: updateError } = await supabase
     .from("solicitacoes")
-    .update({ status: novoStatus })
+    .update(dadosAtualizacao)
     .eq("id", id)
     .eq("status", atual.status)
     .select("id, status")

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
-import { Box, Button, Card, Dialog, Flex, IconButton, Image, Portal, Stack, Text } from "@chakra-ui/react"
+import { Box, Button, Card, Dialog, Field, Flex, IconButton, Image, Input, Portal, Stack, Text } from "@chakra-ui/react"
+import { Link } from "react-router-dom"
 import { LuCopy } from "react-icons/lu"
 import { getSupabaseClient } from "../lib/supabase"
 import { formatarTelefoneBrasil } from "../lib/telefone"
@@ -12,6 +13,7 @@ const rotulosStatus = {
   aprovada: "Aprovada",
   recusada: "Recusada",
   emitida: "Emitida",
+  disponivel_para_retirada: "Disponível para retirada",
 }
 
 const filtrosStatus = [
@@ -21,6 +23,7 @@ const filtrosStatus = [
   { value: "aprovada", label: "Aprovadas" },
   { value: "recusada", label: "Recusadas" },
   { value: "emitida", label: "Emitidas" },
+  { value: "disponivel_para_retirada", label: "Disponíveis para retirada" },
 ]
 
 async function erroDaFuncao(erro, fallback) {
@@ -42,6 +45,9 @@ function ConvitesEquipe() {
   const [segundasVias, setSegundasVias] = useState([])
   const [convite, setConvite] = useState(null)
   const [anexosAbertos, setAnexosAbertos] = useState(null)
+  const [solicitacaoAprovacao, setSolicitacaoAprovacao] = useState(null)
+  const [cidsAprovados, setCidsAprovados] = useState("")
+  const [condicaoAprovada, setCondicaoAprovada] = useState("")
   const [carregando, setCarregando] = useState(true)
   const [criando, setCriando] = useState("")
   const [carregandoAnexos, setCarregandoAnexos] = useState("")
@@ -238,7 +244,7 @@ function ConvitesEquipe() {
     }
   }
 
-  const alterarStatus = async (tipo, id, status) => {
+  const alterarStatus = async (tipo, id, status, dadosCarteirinha = {}) => {
     if (!supabase) return
     setErro("")
     setAviso("")
@@ -248,7 +254,7 @@ function ConvitesEquipe() {
         ? "update-second-copy-status"
         : "update-applicant-request-status"
       const { error: updateError } = await supabase.functions.invoke(nomeFuncao, {
-        body: { id, status },
+        body: { id, status, ...dadosCarteirinha },
       })
       if (updateError) {
         throw new Error(await erroDaFuncao(updateError, "Não foi possível atualizar o status."))
@@ -259,11 +265,41 @@ function ConvitesEquipe() {
       } catch (error) {
         setErro(error.message || "Status atualizado, mas a lista não foi recarregada.")
       }
+      return true
     } catch (error) {
       setErro(error.message || "Não foi possível atualizar o status.")
+      return false
     } finally {
       setAtualizando("")
     }
+  }
+
+  const abrirAprovacao = (solicitacao) => {
+    setCidsAprovados(solicitacao.cidsAprovados || "")
+    setCondicaoAprovada(solicitacao.condicaoAprovada || "")
+    setSolicitacaoAprovacao(solicitacao)
+  }
+
+  const aprovarSolicitacao = (solicitacao) => {
+    if (solicitacao.tipoCarteirinha === "girassol") {
+      abrirAprovacao(solicitacao)
+      return
+    }
+    alterarStatus("solicitacao", solicitacao.id, "aprovada")
+  }
+
+  const salvarDadosCarteirinha = async () => {
+    if (!solicitacaoAprovacao) return
+    const status = solicitacaoAprovacao.status === "em_analise"
+      ? "aprovada"
+      : solicitacaoAprovacao.status
+    const sucesso = await alterarStatus(
+      "solicitacao",
+      solicitacaoAprovacao.id,
+      status,
+      { cidsAprovados, condicaoAprovada },
+    )
+    if (sucesso) setSolicitacaoAprovacao(null)
   }
 
   const excluirSolicitacao = async (solicitacao) => {
@@ -308,6 +344,7 @@ function ConvitesEquipe() {
     recebida: [{ status: "recusada", label: "Recusar" }],
     em_analise: [{ status: "aprovada", label: "Aprovar" }, { status: "recusada", label: "Recusar" }],
     aprovada: [{ status: "emitida", label: "Marcar emitida" }],
+    emitida: [{ status: "disponivel_para_retirada", label: "Marcar disponível para retirada" }],
   }
   const acoesSegundaVia = {
     pendente: [{ status: "em_analise", label: "Iniciar análise" }, { status: "aprovada", label: "Aprovar" }, { status: "recusada", label: "Recusar" }],
@@ -492,12 +529,33 @@ function ConvitesEquipe() {
                       Sem WhatsApp: ativação presencial
                     </Text>
                   )}
+                  {["aprovada", "emitida", "disponivel_para_retirada"].includes(solicitacao.status) &&
+                    (solicitacao.tipoCarteirinha !== "girassol" ||
+                      (solicitacao.cidsAprovados && solicitacao.condicaoAprovada)) && (
+                    <Button asChild variant="outline" colorPalette="blue">
+                      <Link to={`/carteirinha/${solicitacao.id}`}>
+                        Ver carteirinha / imprimir
+                      </Link>
+                    </Button>
+                  )}
+                  {solicitacao.tipoCarteirinha === "girassol" &&
+                    ["aprovada", "emitida", "disponivel_para_retirada"].includes(solicitacao.status) && (
+                      <Button
+                        variant="outline"
+                        onClick={() => abrirAprovacao(solicitacao)}
+                        disabled={excluindo === solicitacao.id}
+                      >
+                        Editar CID(s) e condição
+                      </Button>
+                    )}
                   {(acoesPedido[solicitacao.status] || []).map((acao) => (
                     <Button
                       key={acao.status}
                       variant={acao.status === "recusada" ? "outline" : "surface"}
                       colorPalette={acao.status === "recusada" ? "red" : "blue"}
-                      onClick={() => alterarStatus("solicitacao", solicitacao.id, acao.status)}
+                      onClick={() => acao.status === "aprovada"
+                        ? aprovarSolicitacao(solicitacao)
+                        : alterarStatus("solicitacao", solicitacao.id, acao.status)}
                       loading={atualizando === solicitacao.id}
                       disabled={excluindo === solicitacao.id}
                     >
@@ -588,6 +646,74 @@ function ConvitesEquipe() {
                 </Dialog.Body>
                 <Dialog.Footer>
                   <Button onClick={() => setAnexosAbertos(null)}>Fechar</Button>
+                </Dialog.Footer>
+              </Dialog.Content>
+            </Dialog.Positioner>
+          </Portal>
+        </Dialog.Root>
+
+        <Dialog.Root
+          open={Boolean(solicitacaoAprovacao)}
+          onOpenChange={(details) => {
+            if (!details.open) setSolicitacaoAprovacao(null)
+          }}
+        >
+          <Portal>
+            <Dialog.Backdrop />
+            <Dialog.Positioner>
+              <Dialog.Content mx="4" maxW="lg">
+                <Dialog.Header>
+                  <Dialog.Title>
+                    {solicitacaoAprovacao?.status === "em_analise"
+                      ? "Aprovar carteirinha Girassol"
+                      : "Dados aprovados da carteirinha Girassol"}
+                  </Dialog.Title>
+                </Dialog.Header>
+                <Dialog.Body>
+                  <Stack gap="4">
+                    <Text color="gray.600">
+                      Após conferir o laudo, informe os CID(s) e a condição que
+                      devem aparecer na carteirinha.
+                    </Text>
+                    <Field.Root>
+                      <Field.Label>CID(s) aprovado(s)</Field.Label>
+                      <Input
+                        value={cidsAprovados}
+                        onChange={(event) => setCidsAprovados(event.target.value)}
+                        maxLength={120}
+                        placeholder="Ex.: F84.0, F90.0"
+                        required
+                      />
+                    </Field.Root>
+                    <Field.Root>
+                      <Field.Label>Condição da carteirinha</Field.Label>
+                      <Input
+                        value={condicaoAprovada}
+                        onChange={(event) => setCondicaoAprovada(event.target.value)}
+                        maxLength={160}
+                        placeholder="Condição conforme o laudo"
+                        required
+                      />
+                    </Field.Root>
+                  </Stack>
+                </Dialog.Body>
+                <Dialog.Footer>
+                  <Button
+                    variant="outline"
+                    onClick={() => setSolicitacaoAprovacao(null)}
+                  >
+                    Cancelar
+                  </Button>
+                  <Button
+                    colorPalette="blue"
+                    onClick={salvarDadosCarteirinha}
+                    loading={atualizando === solicitacaoAprovacao?.id}
+                    disabled={!cidsAprovados.trim() || !condicaoAprovada.trim()}
+                  >
+                    {solicitacaoAprovacao?.status === "em_analise"
+                      ? "Aprovar"
+                      : "Salvar alterações"}
+                  </Button>
                 </Dialog.Footer>
               </Dialog.Content>
             </Dialog.Positioner>

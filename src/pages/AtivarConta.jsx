@@ -148,7 +148,8 @@ function AtivarConta() {
 
   return (
     <Flex
-      w="100vw"
+      w="full"
+      minW="0"
       minH="100vh"
       justifyContent="center"
       alignItems="center"
@@ -159,7 +160,7 @@ function AtivarConta() {
         <Card.Header>
           <Card.Title>Ativar acesso ao portal</Card.Title>
           <Card.Description>
-            Use o protocolo e o código recebidos da equipe. O WhatsApp confirma o convite; depois, você entrará com o CPF do titular.
+            Use o protocolo e o código recebidos da equipe para validar o convite. O WhatsApp cadastrado serve somente para essa validação; o acesso ao portal é feito pelo CPF do titular.
           </Card.Description>
         </Card.Header>
         <form onSubmit={ativar}>
@@ -186,7 +187,7 @@ function AtivarConta() {
                 />
               </Field.Root>
               <Field.Root>
-                <Field.Label>WhatsApp cadastrado</Field.Label>
+                <Field.Label>WhatsApp do convite (para validação)</Field.Label>
                 <IMaskInput
                   className="mascarados"
                   mask="+55 (00) 00000 - 0000"

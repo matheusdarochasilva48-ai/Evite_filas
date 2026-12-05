@@ -8,6 +8,7 @@ import CarteirinhaGerada from "./pages/CarteirinhaGerada"
 import AtivarConta from "./pages/AtivarConta"
 import PortalSolicitante from "./pages/PortalSolicitante"
 import ConvitesEquipe from "./pages/ConvitesEquipe"
+import CarteirinhaOficial from "./pages/CarteirinhaOficial"
 function App() {
   return (
 
@@ -22,6 +23,7 @@ function App() {
         <Route path="/ativar" element={<AtivarConta />} />
         <Route path="/portal" element={<PortalSolicitante />} />
         <Route path="/equipe/convites" element={<ConvitesEquipe />} />
+        <Route path="/carteirinha/:id" element={<CarteirinhaOficial />} />
         {/*<Route path="/Estudos" element={<Estudos />} />*/}
       </Routes>
     </BrowserRouter>

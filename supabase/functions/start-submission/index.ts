@@ -47,6 +47,31 @@ function extensaoPorTipo(tipo: string) {
   }[tipo];
 }
 
+function normalizarAjusteFoto(valor: unknown) {
+  if (valor === undefined || valor === null) {
+    return { x: 50, y: 50, zoom: 1 };
+  }
+  if (!valor || typeof valor !== "object" || Array.isArray(valor)) return null;
+
+  const ajuste = valor as Record<string, unknown>;
+  if (
+    typeof ajuste.x !== "number" ||
+    !Number.isFinite(ajuste.x) ||
+    ajuste.x < 0 ||
+    ajuste.x > 100 ||
+    typeof ajuste.y !== "number" ||
+    !Number.isFinite(ajuste.y) ||
+    ajuste.y < 0 ||
+    ajuste.y > 100 ||
+    typeof ajuste.zoom !== "number" ||
+    !Number.isFinite(ajuste.zoom) ||
+    ajuste.zoom < 1 ||
+    ajuste.zoom > 3
+  ) return null;
+
+  return { x: ajuste.x, y: ajuste.y, zoom: ajuste.zoom };
+}
+
 async function fingerprintEndereco(endereco: string, segredo: string) {
   const chave = await crypto.subtle.importKey(
     "raw",
@@ -113,6 +138,10 @@ Deno.serve(async (request) => {
   }
 
   const dados = dadosOriginais as Record<string, unknown>;
+  const ajusteFoto = normalizarAjusteFoto(dados.ajusteFoto);
+  if (!ajusteFoto) {
+    return jsonResponse({ error: "O ajuste da foto é inválido." }, 400);
+  }
   const nome = texto(dados.nome, 160);
   const cpf = formatarCpf(dados.cpf);
   const filiacaoPai = texto(dados.filiacaoPai, 160);
@@ -297,6 +326,7 @@ Deno.serve(async (request) => {
     cidade,
     estado,
     poloRetirada,
+    ajusteFoto,
     preencherEnderecoManual,
     declaracaoConfirmada: true,
   };

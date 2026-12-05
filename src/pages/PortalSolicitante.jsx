@@ -1,15 +1,56 @@
 import { useCallback, useEffect, useState } from "react"
-import { useNavigate } from "react-router-dom"
-import { Badge, Button, Card, Flex, Stack, Text } from "@chakra-ui/react"
+import { Link, useNavigate } from "react-router-dom"
+import { Button, Card, Flex, Stack, Text, Timeline } from "@chakra-ui/react"
+import { LuCheck, LuCircle, LuClock } from "react-icons/lu"
 import { getSupabaseClient } from "../lib/supabase"
+import { POLOS_RETIRADA } from "../lib/polosRetirada"
 
 const rotulosStatus = {
   enviando_anexos: "Recebendo documentos",
-  recebida: "Recebida",
+  recebida: "Solicitação recebida",
   em_analise: "Em análise",
-  aprovada: "Aprovada",
-  recusada: "Precisa de ajuste ou foi recusada",
-  emitida: "Emitida",
+  aprovada: "Laudo aprovado",
+  recusada: "Recusada ou precisa de ajustes",
+  emitida: "Carteirinha emitida",
+  disponivel_para_retirada: "Disponível para retirada",
+}
+
+const etapasProcesso = [
+  {
+    status: "recebida",
+    titulo: "Solicitação recebida",
+    descricao: "Recebemos seus dados e documentos.",
+  },
+  {
+    status: "em_analise",
+    titulo: "Análise do laudo e dos documentos",
+    descricao: "A equipe está conferindo as informações e o laudo médico.",
+  },
+  {
+    status: "aprovada",
+    titulo: "Laudo aprovado",
+    descricao: "Depois da aprovação do laudo e dos dados da carteirinha, o PDF fica disponível nesta etapa.",
+  },
+  {
+    status: "emitida",
+    titulo: "Carteirinha emitida",
+    descricao: "A equipe já imprimiu a carteirinha.",
+  },
+  {
+    status: "disponivel_para_retirada",
+    titulo: "Disponível para retirada",
+    descricao: "A carteirinha pode ser retirada no polo escolhido na solicitação.",
+  },
+]
+
+const indiceEtapaPorStatus = {
+  enviando_anexos: 0,
+  recebida: 0,
+  em_analise: 1,
+  aprovada: 2,
+  recusada: 1,
+  emitida: 3,
+  disponivel_para_retirada: 4,
 }
 
 const rotulosSegundaVia = {
@@ -44,7 +85,7 @@ function PortalSolicitante() {
     const [pedidos, vias] = await Promise.all([
       cliente
         .from("solicitacoes")
-        .select("id, protocolo, tipo_carteirinha, status, criado_em")
+        .select("id, protocolo, tipo_carteirinha, status, criado_em, dados")
         .order("criado_em", { ascending: false }),
       cliente
         .from("solicitacoes_segundavia")
@@ -213,32 +254,111 @@ function PortalSolicitante() {
           const viaEmAndamento = viasDoPedido.some(
             (via) => ["pendente", "em_analise", "aprovada"].includes(via.status),
           )
-          const podeSolicitar = solicitacao.status === "emitida" && !viaEmAndamento
+          const podeSolicitar = ["emitida", "disponivel_para_retirada"].includes(
+            solicitacao.status,
+          ) && !viaEmAndamento
+          const cartaoDisponivel = ["aprovada", "emitida", "disponivel_para_retirada"].includes(
+            solicitacao.status,
+          ) && (
+            solicitacao.tipo_carteirinha !== "girassol" ||
+            (
+              solicitacao.dados?.cidsAprovados &&
+              solicitacao.dados?.condicaoAprovada
+            )
+          )
+          const etapaAtual = indiceEtapaPorStatus[solicitacao.status] ?? 0
+          const polo = POLOS_RETIRADA.find(
+            (opcao) => opcao.value === solicitacao.dados?.poloRetirada,
+          )
 
           return (
             <Card.Root key={solicitacao.id}>
               <Card.Header>
-                <Flex justifyContent="space-between" alignItems="flex-start" gap="3" wrap="wrap">
-                  <Stack gap="1">
-                    <Card.Title>
-                      {solicitacao.tipo_carteirinha === "ciptea" ? "CIPTEA" : "Girassol"}
-                    </Card.Title>
-                    <Text color="gray.600">Protocolo: {solicitacao.protocolo}</Text>
-                  </Stack>
-                  <Badge colorPalette={solicitacao.status === "recusada" ? "red" : "blue"}>
-                    {rotulosStatus[solicitacao.status] || solicitacao.status}
-                  </Badge>
-                </Flex>
+                <Stack gap="1">
+                  <Card.Title>
+                    {solicitacao.tipo_carteirinha === "ciptea" ? "CIPTEA" : "Girassol"}
+                  </Card.Title>
+                  <Text color="gray.600">Protocolo: {solicitacao.protocolo}</Text>
+                </Stack>
               </Card.Header>
               <Card.Body>
                 <Stack gap="3">
                   <Text>Enviado em {dataFormatada(solicitacao.criado_em)}</Text>
+                  <Flex
+                    alignItems="center"
+                    gap="2"
+                    p="3"
+                    borderRadius="md"
+                    bg={solicitacao.status === "recusada" ? "red.50" : "blue.50"}
+                    color={solicitacao.status === "recusada" ? "red.800" : "blue.900"}
+                  >
+                    {solicitacao.status === "recusada"
+                      ? <LuClock aria-hidden="true" />
+                      : <LuCheck aria-hidden="true" />}
+                    <Text fontWeight="bold">
+                      Etapa atual: {rotulosStatus[solicitacao.status] || solicitacao.status}
+                    </Text>
+                  </Flex>
+                  <Timeline.Root size="md">
+                    {etapasProcesso.map((etapa, indice) => {
+                      const atual = indice === etapaAtual
+                      const concluida = indice < etapaAtual
+                      const recusadaAtual = solicitacao.status === "recusada" && atual
+                      const descricao = recusadaAtual
+                        ? "A equipe identificou uma pendência. Consulte as orientações recebidas ou entre em contato com a equipe."
+                        : etapa.descricao
+
+                      return (
+                        <Timeline.Item key={etapa.status}>
+                          <Timeline.Connector>
+                            <Timeline.Separator />
+                            <Timeline.Indicator
+                              colorPalette={recusadaAtual ? "red" : atual ? "blue" : concluida ? "green" : "gray"}
+                            >
+                              {concluida
+                                ? <LuCheck />
+                                : atual
+                                  ? <LuClock />
+                                  : <LuCircle />}
+                            </Timeline.Indicator>
+                          </Timeline.Connector>
+                          <Timeline.Content>
+                            <Timeline.Title fontWeight={atual ? "bold" : "medium"}>
+                              {etapa.titulo}
+                              {atual ? " — etapa atual" : concluida ? " — concluída" : " — próxima"}
+                            </Timeline.Title>
+                            <Timeline.Description>
+                              {descricao}
+                              {etapa.status === "disponivel_para_retirada" && atual && (
+                                <Text as="span" display="block" mt="1" fontWeight="semibold">
+                                  Polo: {polo?.label || "Não informado; entre em contato com a equipe."}
+                                </Text>
+                              )}
+                            </Timeline.Description>
+                          </Timeline.Content>
+                        </Timeline.Item>
+                      )
+                    })}
+                  </Timeline.Root>
                   {viasDoPedido.map((via) => (
                     <Text key={via.id} color="gray.700">
                       Segunda via: {rotulosSegundaVia[via.status] || via.status}
                       {" · "}{dataFormatada(via.criado_em)}
                     </Text>
                   ))}
+                  {cartaoDisponivel && (
+                    <Button asChild alignSelf="flex-start" colorPalette="blue">
+                      <Link to={`/carteirinha/${solicitacao.id}`}>
+                        Abrir carteirinha / imprimir PDF
+                      </Link>
+                    </Button>
+                  )}
+                  {["aprovada", "emitida", "disponivel_para_retirada"].includes(solicitacao.status) &&
+                    !cartaoDisponivel && (
+                      <Text color="gray.600">
+                        A equipe está concluindo os CID(s) e a condição que serão impressos na carteirinha.
+                      </Text>
+                    )}
                   {podeSolicitar && (
                     <Button
                       alignSelf="flex-start"
@@ -249,7 +369,7 @@ function PortalSolicitante() {
                       Solicitar segunda via
                     </Button>
                   )}
-                  {solicitacao.status === "emitida" && viaEmAndamento && (
+                  {["emitida", "disponivel_para_retirada"].includes(solicitacao.status) && viaEmAndamento && (
                     <Text color="gray.600">
                       Você já tem um pedido de segunda via em andamento.
                     </Text>
