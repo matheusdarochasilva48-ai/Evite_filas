@@ -159,6 +159,7 @@ function ConvitesEquipe() {
       const parametros = new URLSearchParams({
         protocolo: data.protocolo,
         codigo: data.codigo,
+        telefone: data.whatsappContato,
       })
       const link = `${window.location.origin}/ativar#${parametros.toString()}`
       setConvite({

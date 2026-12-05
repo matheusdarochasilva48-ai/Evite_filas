@@ -4,7 +4,7 @@ import { Button, Card, Flex, Field, Input, Stack, Text } from "@chakra-ui/react"
 import { IMaskInput } from "react-imask"
 import { PasswordInput } from "@/components/ui/password-input"
 import { getSupabaseClient } from "../lib/supabase"
-import { normalizarTelefoneBrasil } from "../lib/telefone"
+import { formatarTelefoneBrasil, normalizarTelefoneBrasil } from "../lib/telefone"
 
 async function mensagemDoErro(erro, fallback) {
   const resposta = erro?.context
@@ -23,14 +23,16 @@ function AtivarConta() {
   const navigate = useNavigate()
   const [dadosDoConvite] = useState(() => {
     const parametros = new URLSearchParams(window.location.hash.slice(1))
+    const telefoneConvite = normalizarTelefoneBrasil(parametros.get("telefone") || "")
     return {
       protocolo: parametros.get("protocolo") || "",
       codigo: parametros.get("codigo") || "",
+      telefone: telefoneConvite ? formatarTelefoneBrasil(telefoneConvite) : "",
     }
   })
   const [protocolo, setProtocolo] = useState(dadosDoConvite.protocolo)
   const [codigo, setCodigo] = useState(dadosDoConvite.codigo)
-  const [telefone, setTelefone] = useState("")
+  const [telefone, setTelefone] = useState(dadosDoConvite.telefone)
   const [senha, setSenha] = useState("")
   const [confirmacaoSenha, setConfirmacaoSenha] = useState("")
   const [senhaVisivel, setSenhaVisivel] = useState(false)
@@ -81,6 +83,11 @@ function AtivarConta() {
       let { data: sessionData, error: sessionError } = await supabase.auth.getSession()
       if (sessionError) throw sessionError
       let user = sessionData.session?.user || null
+      if (user && normalizarTelefoneBrasil(user.phone || "") !== phone) {
+        throw new Error(
+          "Este navegador está conectado a outra conta. Saia da sessão atual ou abra o convite em uma janela anônima.",
+        )
+      }
 
       let resultado = await supabase.functions.invoke("activate-applicant", {
         body: ativacao,
