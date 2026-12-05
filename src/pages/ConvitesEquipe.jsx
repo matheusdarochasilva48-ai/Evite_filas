@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
-import { Box, Button, Card, Dialog, Flex, Image, Portal, Stack, Text } from "@chakra-ui/react"
+import { Box, Button, Card, Dialog, Flex, IconButton, Image, Portal, Stack, Text } from "@chakra-ui/react"
+import { LuCopy } from "react-icons/lu"
 import { getSupabaseClient } from "../lib/supabase"
 import { formatarTelefoneBrasil } from "../lib/telefone"
 import { POLOS_RETIRADA } from "../lib/polosRetirada"
@@ -162,10 +163,15 @@ function ConvitesEquipe() {
         telefone: data.whatsappContato,
       })
       const link = `${window.location.origin}/ativar#${parametros.toString()}`
+      const mensagem = [
+        "Olá! Para acompanhar o andamento da sua solicitação e consultar as informações da sua carteirinha, acesse o link abaixo e crie sua senha para entrar no portal.",
+        "Se você já tem uma conta, use sua senha atual. Este convite é válido por 7 dias:",
+        link,
+      ].join("\n\n")
       setConvite({
         ...data,
         link,
-        mensagem: `Para ativar seu acesso ao portal CIPTEA, abra este link: ${link}. O convite vence em 7 dias.`,
+        mensagem,
       })
     } catch (error) {
       setErro(error.message || "Não foi possível gerar o convite.")
@@ -174,14 +180,18 @@ function ConvitesEquipe() {
     }
   }
 
-  const copiarMensagem = async () => {
+  const copiarTexto = async (texto, rotulo) => {
+    setErro("")
+    setAviso("")
     try {
-      await navigator.clipboard.writeText(convite.mensagem)
-      setAviso("Mensagem copiada. Envie-a manualmente pelo WhatsApp ou entregue o código presencialmente.")
+      await navigator.clipboard.writeText(texto)
+      setAviso(`${rotulo} copiado.`)
     } catch {
-      setAviso("Não foi possível copiar automaticamente. Selecione e copie o link e o código exibidos.")
+      setErro(`Não foi possível copiar ${rotulo.toLowerCase()} automaticamente. Selecione o texto e copie manualmente.`)
     }
   }
+
+  const copiarMensagem = () => copiarTexto(convite.mensagem, "Mensagem")
 
   const abrirAnexos = async (solicitacao) => {
     if (!supabase) return false
@@ -326,7 +336,7 @@ function ConvitesEquipe() {
         {convite && (
           <Card.Root borderColor="blue.300" borderWidth="1px">
             <Card.Header>
-              <Card.Title>Convite gerado: {convite.protocolo}</Card.Title>
+              <Card.Title>Convite gerado</Card.Title>
               <Card.Description>
                 Confira o destinatário antes de enviar. O código é exibido somente agora.
                 A solicitação continua na lista abaixo; o convite serve apenas para
@@ -336,14 +346,53 @@ function ConvitesEquipe() {
             <Card.Body>
               <Stack gap="3">
                 <Text><strong>Solicitante:</strong> {convite.nome || "Nome não informado"}</Text>
-                <Text>
-                  <strong>Entrega:</strong>{" "}
-                  {convite.whatsappContato
-                    ? `enviar manualmente pelo WhatsApp ${formatarTelefoneBrasil(convite.whatsappContato)}`
-                    : "entregar o link/código presencialmente"}
+                <Flex alignItems="center" justifyContent="space-between" gap="2">
+                  <Text><strong>Protocolo:</strong> {convite.protocolo}</Text>
+                  <IconButton
+                    size="sm"
+                    variant="ghost"
+                    aria-label="Copiar protocolo"
+                    onClick={() => copiarTexto(convite.protocolo, "Protocolo")}
+                  >
+                    <LuCopy />
+                  </IconButton>
+                </Flex>
+                <Flex alignItems="center" justifyContent="space-between" gap="2">
+                  <Text><strong>WhatsApp:</strong> {formatarTelefoneBrasil(convite.whatsappContato)}</Text>
+                  <IconButton
+                    size="sm"
+                    variant="ghost"
+                    aria-label="Copiar WhatsApp"
+                    onClick={() => copiarTexto(formatarTelefoneBrasil(convite.whatsappContato), "WhatsApp")}
+                  >
+                    <LuCopy />
+                  </IconButton>
+                </Flex>
+                <Text color="gray.600" fontSize="sm">
+                  Envie o convite manualmente para esse número pelo WhatsApp.
                 </Text>
-                <Text><strong>Código:</strong> {convite.codigo}</Text>
-                <Text overflowWrap="anywhere"><strong>Link:</strong> {convite.link}</Text>
+                <Flex alignItems="center" justifyContent="space-between" gap="2">
+                  <Text><strong>Código:</strong> {convite.codigo}</Text>
+                  <IconButton
+                    size="sm"
+                    variant="ghost"
+                    aria-label="Copiar código de ativação"
+                    onClick={() => copiarTexto(convite.codigo, "Código")}
+                  >
+                    <LuCopy />
+                  </IconButton>
+                </Flex>
+                <Flex alignItems="center" justifyContent="space-between" gap="2">
+                  <Text flex="1" overflowWrap="anywhere"><strong>Link:</strong> {convite.link}</Text>
+                  <IconButton
+                    size="sm"
+                    variant="ghost"
+                    aria-label="Copiar link"
+                    onClick={() => copiarTexto(convite.link, "Link")}
+                  >
+                    <LuCopy />
+                  </IconButton>
+                </Flex>
                 <Text color="gray.600" fontSize="sm">
                   Expira em {new Intl.DateTimeFormat("pt-BR", {
                     dateStyle: "long",
