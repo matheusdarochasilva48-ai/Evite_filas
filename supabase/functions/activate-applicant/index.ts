@@ -1,5 +1,13 @@
 import { corsHeaders, jsonResponse } from "../_shared/http.ts";
-import { createServiceClient } from "../_shared/auth.ts";
+import {
+  buscarUsuariosVinculadosAoCpf,
+  createServiceClient,
+} from "../_shared/auth.ts";
+import {
+  emailInternoPorCpf,
+  formatarCpf,
+  normalizarCpf,
+} from "../_shared/cpf.ts";
 
 function normalizarTelefone(valor: string) {
   const digitos = valor.replace(/\D/g, "");
@@ -87,6 +95,56 @@ Deno.serve(async (request) => {
     }, 400);
   }
 
+  const { data: solicitacao, error: solicitacaoError } = await supabase
+    .from("solicitacoes")
+    .select("dados")
+    .eq("id", solicitacaoId)
+    .maybeSingle();
+  if (solicitacaoError || !solicitacao) {
+    console.error(
+      "Falha ao localizar solicitação para ativação:",
+      solicitacaoError?.code,
+    );
+    return jsonResponse({ error: "Não foi possível concluir a ativação." }, 500);
+  }
+  const dadosSolicitacao = solicitacao.dados as Record<string, unknown>;
+  const cpf = normalizarCpf(dadosSolicitacao.cpf);
+  if (!cpf) {
+    return jsonResponse({
+      error: "O CPF do titular precisa ser corrigido pela equipe antes da ativação.",
+    }, 409);
+  }
+
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!serviceRoleKey) {
+    console.error("Configuração segura do Supabase ausente.");
+    return jsonResponse({ error: "Serviço indisponível." }, 500);
+  }
+  const loginEmail = await emailInternoPorCpf(cpf, serviceRoleKey);
+  const { data: solicitacoesVinculadas, error: buscaUsuarioError } =
+    await buscarUsuariosVinculadosAoCpf(supabase, formatarCpf(cpf));
+  if (buscaUsuarioError) {
+    console.error(
+      "Falha ao localizar conta vinculada ao CPF:",
+      buscaUsuarioError.code,
+    );
+    return jsonResponse({ error: "Não foi possível validar a conta." }, 500);
+  }
+  const userIds = [
+    ...new Set(
+      (solicitacoesVinculadas ?? [])
+        .map((item) => item.solicitante_user_id)
+        .filter((userId): userId is string => typeof userId === "string"),
+    ),
+  ];
+  if (userIds.length > 1 || (solicitacoesVinculadas?.length ?? 0) > 1000) {
+    return jsonResponse({
+      error:
+        "Há uma inconsistência no cadastro do titular. A equipe precisa revisar antes da ativação.",
+    }, 409);
+  }
+  const usuarioVinculadoId = userIds[0] ?? null;
+
   const authHeader = request.headers.get("authorization")
     ?.match(/^Bearer\s+(.+)$/i)?.[1];
   let userId: string;
@@ -99,29 +157,79 @@ Deno.serve(async (request) => {
     if (userError || !userData.user) {
       return jsonResponse({ error: "Sessão inválida ou expirada." }, 401);
     }
-    if (userData.user.phone !== telefone) {
+    const { data: perfil, error: perfilError } = await supabase
+      .from("perfis")
+      .select("papel")
+      .eq("user_id", userData.user.id)
+      .maybeSingle();
+    if (perfilError) {
+      console.error("Falha ao verificar perfil na ativação:", perfilError.code);
+      return jsonResponse({ error: "Não foi possível validar a conta." }, 500);
+    }
+    if (
+      perfil?.papel === "equipe" ||
+      (usuarioVinculadoId && userData.user.id !== usuarioVinculadoId) ||
+      (!usuarioVinculadoId && userData.user.email !== loginEmail)
+    ) {
       return jsonResponse({
-        error: "Entre com a conta vinculada ao celular informado no pedido.",
+        error:
+          "Esta sessão não corresponde ao CPF do titular. Saia da conta atual e tente novamente.",
       }, 403);
     }
     userId = userData.user.id;
+    if (userData.user.email !== loginEmail) {
+      const { error: updateError } = await supabase.auth.admin.updateUserById(
+        userId,
+        { email: loginEmail, email_confirm: true },
+      );
+      if (updateError) {
+        console.error("Falha ao preparar login por CPF:", updateError.code);
+        return jsonResponse({
+          error: "Não foi possível preparar o acesso por CPF.",
+        }, 500);
+      }
+    }
+  } else if (usuarioVinculadoId) {
+    const { data: perfil, error: perfilError } = await supabase
+      .from("perfis")
+      .select("papel")
+      .eq("user_id", usuarioVinculadoId)
+      .maybeSingle();
+    if (perfilError) {
+      console.error("Falha ao verificar perfil vinculado:", perfilError.code);
+      return jsonResponse({ error: "Não foi possível validar a conta." }, 500);
+    }
+    if (perfil?.papel === "equipe") {
+      return jsonResponse({
+        error: "A equipe precisa revisar o cadastro antes da ativação.",
+      }, 409);
+    }
+
+    const { error: updateError } = await supabase.auth.admin.updateUserById(
+      usuarioVinculadoId,
+      { email: loginEmail, email_confirm: true },
+    );
+    if (updateError) {
+      console.error("Falha ao preparar login por CPF:", updateError.code);
+      return jsonResponse({
+        error: "Não foi possível preparar o acesso por CPF.",
+      }, 500);
+    }
+    return jsonResponse({ requiresLogin: true, loginEmail });
   } else {
     const { data: userData, error: createError } = await supabase.auth.admin
       .createUser({
-        phone: telefone,
+        email: loginEmail,
         password: senha,
-        phone_confirm: true,
+        email_confirm: true,
       });
 
     if (createError || !userData.user) {
       if (
-        createError?.code === "phone_exists" ||
-        createError?.message.toLowerCase().includes("already")
+        createError?.code === "email_exists" ||
+        createError?.code === "user_already_exists"
       ) {
-        return jsonResponse({
-          error:
-            "Este celular já possui conta. Entre com ela antes de ativar o convite.",
-        }, 409);
+        return jsonResponse({ requiresLogin: true, loginEmail });
       }
       console.error("Falha ao criar conta do solicitante:", createError?.code);
       return jsonResponse({ error: "Não foi possível criar a conta." }, 400);
@@ -169,5 +277,5 @@ Deno.serve(async (request) => {
     }, 409);
   }
 
-  return jsonResponse({ success: true, telefone });
+  return jsonResponse({ success: true, loginEmail });
 });

@@ -66,7 +66,7 @@ O protótipo já possui:
 
 A migração e as funções de backend foram publicadas no projeto Supabase em 04/12/2026. O envio no frontend continua desativado enquanto `VITE_SUPABASE_SUBMISSIONS_ENABLED` estiver ausente ou falso; nenhum pedido real foi enviado neste processo. Os dados da confirmação ficam apenas na sessão do navegador; registros antigos do protótipo são reduzidos a um resumo e removidos do `localStorage`. A prévia da carteirinha não impede captura de tela ou acesso técnico às imagens; a emissão oficial continua sendo responsabilidade da Secretaria.
 
-O formulário aceita um único WhatsApp opcional, separado do telefone de emergência. Para quem informa o número, ele é usado como login com senha e a equipe envia o convite manualmente pelo WhatsApp. Sem WhatsApp, a solicitação ainda pode ser feita, mas o acesso ao portal exige um procedimento presencial fora do fluxo automatizado. O convite tem código de uso único de 16 dígitos válido por sete dias; ele é armazenado como hash e não é mostrado novamente. Um convite novo revoga o anterior. Não existe cadastro público de contas administrativas.
+O formulário aceita um único WhatsApp opcional, separado do telefone de emergência. O CPF do titular da carteirinha é o identificador de login; o WhatsApp serve para contato e para validar o convite enviado manualmente pela equipe. A ativação cria uma conta interna sem usar o CPF como e-mail nem incluí-lo no link. Contas já vinculadas são migradas para esse login sem redefinir a senha. Sem WhatsApp, a solicitação ainda pode ser feita, mas o acesso ao portal exige um procedimento presencial fora do fluxo automatizado. O convite tem código de uso único de 16 dígitos válido por sete dias; ele é armazenado como hash e não é mostrado novamente. Um convite novo revoga o anterior. Não existe cadastro público de contas administrativas.
 
 O portal permite consultar os próprios pedidos com atualizações em tempo real e solicitar segunda via de uma carteirinha emitida. A equipe pode manter o painel aberto para receber automaticamente as novas solicitações e alterações de status. Também pode convidar solicitantes, atualizar os estados dos pedidos e das segundas vias, visualizar o laudo e a foto em uma área autenticada e filtrar solicitações por status. A equipe pode excluir uma solicitação incorreta; a exclusão remove os anexos privados e registros dependentes, mas mantém a conta de acesso do solicitante. Os anexos ficam em buckets privados e são acessados pela equipe por links assinados com validade de cinco minutos. A visualização dos anexos está publicada no Supabase; ainda deve ser validada com uma conta da equipe. A recuperação automática de senha ainda não está implementada. O QR da carteirinha continuará sendo uma consulta pública independente do portal.
 
@@ -84,7 +84,7 @@ insert into public.perfis (user_id, papel)
 values ('<UUID do usuário criado>', 'equipe');
 ```
 
-Na tela de login, a equipe entra com e-mail e senha; solicitantes entram com o WhatsApp cadastrado e senha. Crie papéis administrativos somente para membros autorizados. A tabela de perfis não permite que o próprio usuário se promova a administrador.
+Na tela de login, a equipe entra com e-mail e senha; solicitantes entram com o CPF do titular e a senha escolhida na ativação. O WhatsApp não é usado como credencial. Crie papéis administrativos somente para membros autorizados. A tabela de perfis não permite que o próprio usuário se promova a administrador.
 
 Após a aprovação, o QR Code deverá abrir uma página de consulta do laudo sem exigir senha. O arquivo não deverá ficar em um endereço público direto: a página usará um identificador aleatório e revogável, armazenando o documento em área privada e transmitindo-o somente para visualização. A interface poderá ocultar controles de download e solicitar que o navegador não mantenha cache, mas isso não impede capturas de tela, cópias ou salvamento por ferramentas do próprio aparelho. Portanto, o sistema não deve prometer que o documento não poderá ser guardado por quem o consultar.
 
@@ -148,7 +148,7 @@ npx supabase db push
 npx supabase functions deploy --use-api --import-map supabase/functions/deno.json
 ```
 
-A chave `service_role` deve permanecer somente no ambiente seguro do Supabase; ela não é necessária no `.env.local`. No Supabase Auth, habilite login por telefone e senha e mantenha desabilitado o cadastro público. Não é necessário configurar envio automático de SMS: a equipe envia o convite manualmente pelo WhatsApp. Só ative `VITE_SUPABASE_SUBMISSIONS_ENABLED=true` depois de validar a migração, as funções e uma conta da equipe.
+A chave `service_role` deve permanecer somente no ambiente seguro do Supabase; ela não é necessária no `.env.local`. No Supabase Auth, mantenha o provedor Email habilitado (o solicitante usa um alias interno, sem envio de e-mail) e o cadastro público desabilitado. O provedor Phone/SMS não é usado; a equipe envia o convite manualmente pelo WhatsApp. Só ative `VITE_SUPABASE_SUBMISSIONS_ENABLED=true` depois de validar a migração, as funções e uma conta da equipe.
 
 ### Passo a passo
 
@@ -202,8 +202,8 @@ O servidor foi configurado para usar a porta `3000` no arquivo `vite.config.js`.
 | Upload persistente de documentos | Código pronto com buckets privados; aguarda ativação do envio |
 | Visualização autenticada dos anexos pela equipe | Publicada; aguarda validação com uma conta da equipe |
 | Exclusão de solicitações incorretas e filtros por status | Publicada; aguarda validação com uma conta da equipe |
-| WhatsApp do solicitante/responsável | Campo opcional; quando informado, é o identificador do login |
-| Login por WhatsApp/celular e senha | Implementado; falta cadastrar a conta inicial da equipe |
+| WhatsApp do solicitante/responsável | Campo opcional para contato e validação do convite; não é login |
+| Login de solicitante por CPF do titular e senha | Implementado no código; pendente publicar as funções e validar a migração |
 | Convite de solicitante por código de uso único | Funções publicadas; depende da conta da equipe |
 | Solicitação e análise de segunda via | Fluxo implementado e publicado; aguarda teste com dados fictícios |
 | Envio de atualizacao sobre o andamento da carteirinha (WhatsApp/e-mail) | Pendente |

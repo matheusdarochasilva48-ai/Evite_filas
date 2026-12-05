@@ -15,6 +15,7 @@ import { ImHome } from "react-icons/im";
 import { enviarSolicitacao } from "../lib/solicitacoes"
 import { normalizarTelefoneBrasil } from "../lib/telefone"
 import { POLOS_RETIRADA } from "../lib/polosRetirada"
+import { normalizarCpf } from "../../supabase/functions/_shared/cpf.ts"
 
 const items = [
   { value: "1", title: "Pai" },
@@ -198,7 +199,9 @@ function FormularioBase({
     }
 
     validarTexto("nome", 0, "Informe o nome completo do usuário.")
-    validarTexto("cpf", 0, "Informe o CPF.")
+    if (!normalizarCpf(formData.cpf)) {
+      adicionarProblema("cpf", 0, "Informe um CPF válido do titular.")
+    }
     if (!formData.filiacaoPai.trim() && !formData.filiacaoMae.trim()) {
       adicionarProblema("filiacao", 0, "Informe o nome do pai ou da mãe.")
     }
@@ -209,7 +212,9 @@ function FormularioBase({
       adicionarProblema("responsavelTipo", 1, "Selecione quem é o responsável.")
     }
     validarTexto("responsavelNome", 1, "Informe o nome do responsável.")
-    validarTexto("responsavelCpf", 1, "Informe o CPF do responsável.")
+    if (!normalizarCpf(formData.responsavelCpf)) {
+      adicionarProblema("responsavelCpf", 1, "Informe um CPF válido do responsável.")
+    }
     validarTexto("telefoneEmergencia", 1, "Informe o telefone para emergências.")
     if (
       formData.whatsappContato &&

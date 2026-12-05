@@ -80,31 +80,31 @@ function AtivarConta() {
         senha,
       }
 
-      let { data: sessionData, error: sessionError } = await supabase.auth.getSession()
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
       if (sessionError) throw sessionError
       let user = sessionData.session?.user || null
-      if (user && normalizarTelefoneBrasil(user.phone || "") !== phone) {
-        throw new Error(
-          "Este navegador está conectado a outra conta. Saia da sessão atual ou abra o convite em uma janela anônima.",
-        )
-      }
 
       let resultado = await supabase.functions.invoke("activate-applicant", {
         body: ativacao,
       })
 
-      const mensagem = resultado.error
-        ? await mensagemDoErro(resultado.error, "Não foi possível ativar o convite.")
-        : ""
+      if (resultado.error) {
+        throw new Error(
+          await mensagemDoErro(resultado.error, "Não foi possível ativar o convite."),
+        )
+      }
 
-      if (
-        resultado.error &&
-        !user &&
-        mensagem.toLowerCase().includes("já possui conta")
-      ) {
+      if (resultado.data?.requiresLogin) {
+        if (typeof resultado.data.loginEmail !== "string") {
+          throw new Error("Não foi possível localizar a conta vinculada a este CPF.")
+        }
         const { data: loginData, error: loginError } = await supabase.auth
-          .signInWithPassword({ phone, password: senha })
-        if (loginError) throw loginError
+          .signInWithPassword({ email: resultado.data.loginEmail, password: senha })
+        if (loginError) {
+          throw new Error(
+            "Já existe uma conta para este CPF. Use a senha cadastrada anteriormente ou procure a equipe se não lembrar dela.",
+          )
+        }
         user = loginData.user
         resultado = await supabase.functions.invoke("activate-applicant", {
           body: ativacao,
@@ -118,11 +118,17 @@ function AtivarConta() {
       }
 
       if (!user) {
+        if (typeof resultado.data?.loginEmail !== "string") {
+          throw new Error("A ativação foi concluída, mas não foi possível iniciar a sessão.")
+        }
         const { data: loginData, error: loginError } = await supabase.auth
-          .signInWithPassword({ phone, password: senha })
+          .signInWithPassword({
+            email: resultado.data.loginEmail,
+            password: senha,
+          })
         if (loginError) {
           throw new Error(
-            "Conta ativada, mas não foi possível entrar automaticamente. Volte à tela de login.",
+            "Convite ativado, mas não foi possível entrar automaticamente. Volte ao login e use o CPF do titular e a senha escolhida.",
           )
         }
         user = loginData.user
@@ -153,7 +159,7 @@ function AtivarConta() {
         <Card.Header>
           <Card.Title>Ativar acesso ao portal</Card.Title>
           <Card.Description>
-            Use o protocolo e o código recebidos da equipe. O WhatsApp informado no pedido será o login do portal.
+            Use o protocolo e o código recebidos da equipe. O WhatsApp confirma o convite; depois, você entrará com o CPF do titular.
           </Card.Description>
         </Card.Header>
         <form onSubmit={ativar}>

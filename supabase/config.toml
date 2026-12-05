@@ -24,6 +24,9 @@ verify_jwt = true
 [functions.activate-applicant]
 verify_jwt = false
 
+[functions.resolve-applicant-login]
+verify_jwt = false
+
 [functions.update-applicant-request-status]
 verify_jwt = true
 

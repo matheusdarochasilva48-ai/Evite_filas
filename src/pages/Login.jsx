@@ -4,13 +4,26 @@ import { Button, Card, Flex, Field, Input, Stack, Text } from "@chakra-ui/react"
 import { IMaskInput } from "react-imask"
 import { PasswordInput } from "@/components/ui/password-input"
 import { getSupabaseClient } from "../lib/supabase"
-import { normalizarTelefoneBrasil } from "../lib/telefone"
+import { formatarCpf, normalizarCpf } from "../../supabase/functions/_shared/cpf.ts"
+
+async function mensagemDoErro(erro, fallback) {
+  const resposta = erro?.context
+  if (resposta && typeof resposta.clone === "function") {
+    try {
+      const corpo = await resposta.clone().json()
+      if (typeof corpo.error === "string") return corpo.error
+    } catch {
+      // Usa a mensagem da resposta do cliente quando o corpo não for JSON.
+    }
+  }
+  return erro instanceof Error && erro.message ? erro.message : fallback
+}
 
 function Login() {
   const navigate = useNavigate()
   const [tipoAcesso, setTipoAcesso] = useState("solicitante")
   const [visible, setVisible] = useState(false)
-  const [telefone, setTelefone] = useState("")
+  const [cpf, setCpf] = useState("")
   const [email, setEmail] = useState("")
   const [senha, setSenha] = useState("")
   const [erro, setErro] = useState("")
@@ -19,23 +32,46 @@ function Login() {
   const entrar = async (event) => {
     event.preventDefault()
     setErro("")
-    const phone = normalizarTelefoneBrasil(telefone)
+    const cpfNormalizado = normalizarCpf(cpf)
     const emailNormalizado = email.trim().toLowerCase()
-    const credenciais = tipoAcesso === "equipe"
-      ? { email: emailNormalizado, password: senha }
-      : { phone, password: senha }
-    if (tipoAcesso === "equipe" ? !emailNormalizado : !phone) {
+    if (tipoAcesso === "equipe" ? !emailNormalizado : !cpfNormalizado) {
       setErro(tipoAcesso === "equipe"
         ? "Informe o e-mail cadastrado."
-        : "Informe o WhatsApp cadastrado completo com DDD.")
+        : "Informe um CPF válido do titular da carteirinha.")
       return
     }
 
     setEntrando(true)
     try {
       const supabase = getSupabaseClient()
+      let credenciais
+      if (tipoAcesso === "equipe") {
+        credenciais = { email: emailNormalizado, password: senha }
+      } else {
+        const { data: resolucao, error: erroResolucao } = await supabase
+          .functions.invoke("resolve-applicant-login", {
+            body: { cpf: cpfNormalizado },
+          })
+        if (erroResolucao) {
+          throw new Error(
+            await mensagemDoErro(
+              erroResolucao,
+              "Não foi possível validar o acesso. Tente novamente.",
+            ),
+          )
+        }
+        if (typeof resolucao?.email !== "string" || !resolucao.email) {
+          throw new Error("Não foi possível validar o acesso.")
+        }
+        credenciais = { email: resolucao.email, password: senha }
+      }
+
       const { data, error } = await supabase.auth.signInWithPassword(credenciais)
-      if (error) throw error
+      if (error) {
+        throw new Error(tipoAcesso === "solicitante"
+          ? "CPF ou senha inválidos."
+          : error.message)
+      }
 
       const { data: perfil, error: erroPerfil } = await supabase
         .from("perfis")
@@ -91,7 +127,7 @@ function Login() {
         <Card.Header>
           <Card.Title>Acessar o portal</Card.Title>
           <Card.Description>
-            Selecione o tipo de acesso. Solicitantes usam o WhatsApp informado no pedido; a equipe usa o e-mail cadastrado.
+            Selecione o tipo de acesso. Solicitantes entram com o CPF do titular; a equipe usa o e-mail cadastrado.
           </Card.Description>
         </Card.Header>
         <form onSubmit={entrar} autoComplete="off">
@@ -122,7 +158,7 @@ function Login() {
               </Field.Root>
               <Field.Root>
                 <Field.Label>
-                  {tipoAcesso === "equipe" ? "E-mail cadastrado" : "WhatsApp cadastrado"}
+                  {tipoAcesso === "equipe" ? "E-mail cadastrado" : "CPF do titular da carteirinha"}
                 </Field.Label>
                 {tipoAcesso === "equipe"
                   ? (
@@ -138,12 +174,12 @@ function Login() {
                   : (
                     <IMaskInput
                       className="mascarados"
-                      mask="+55 (00) 00000 - 0000"
-                      type="tel"
+                      mask="000.000.000-00"
+                      inputMode="numeric"
                       autoComplete="off"
-                      placeholder="+55 (00) 00000 - 0000"
-                      value={telefone}
-                      onAccept={(valor) => setTelefone(valor)}
+                      placeholder="000.000.000-00"
+                      value={formatarCpf(cpf) || cpf}
+                      onAccept={(valor) => setCpf(valor)}
                       required
                     />
                   )}

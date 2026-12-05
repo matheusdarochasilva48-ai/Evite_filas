@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { corsHeaders, jsonResponse } from "../_shared/http.ts";
+import { formatarCpf } from "../_shared/cpf.ts";
 
 const LAUDO_BUCKET = "solicitacao-laudos";
 const FOTO_BUCKET = "solicitacao-fotos";
@@ -113,11 +114,11 @@ Deno.serve(async (request) => {
 
   const dados = dadosOriginais as Record<string, unknown>;
   const nome = texto(dados.nome, 160);
-  const cpf = texto(dados.cpf, 20);
+  const cpf = formatarCpf(dados.cpf);
   const filiacaoPai = texto(dados.filiacaoPai, 160);
   const filiacaoMae = texto(dados.filiacaoMae, 160);
   const responsavelNome = texto(dados.responsavelNome, 160);
-  const responsavelCpf = texto(dados.responsavelCpf, 20);
+  const responsavelCpf = formatarCpf(dados.responsavelCpf);
   const whatsappInformado = texto(dados.whatsappContato, 30);
   const whatsappContato = whatsappInformado
     ? telefoneBrasileiro(whatsappInformado)
@@ -126,6 +127,12 @@ Deno.serve(async (request) => {
     return jsonResponse({
       error: "Informe o WhatsApp completo com DDI +55 e DDD.",
     }, 400);
+  }
+  if (!cpf) {
+    return jsonResponse({ error: "Informe um CPF válido do titular." }, 400);
+  }
+  if (!responsavelCpf) {
+    return jsonResponse({ error: "Informe um CPF válido do responsável." }, 400);
   }
   const telefoneEmergencia = texto(dados.telefoneEmergencia, 30);
   const rua = texto(dados.rua, 200);

@@ -13,6 +13,18 @@ export function createServiceClient() {
   });
 }
 
+export async function buscarUsuariosVinculadosAoCpf(
+  supabase: SupabaseClient,
+  cpfFormatado: string,
+) {
+  return await supabase
+    .from("solicitacoes")
+    .select("solicitante_user_id")
+    .eq("dados->>cpf", cpfFormatado)
+    .not("solicitante_user_id", "is", null)
+    .limit(1001);
+}
+
 export async function requireStaff(
   request: Request,
   supabase: SupabaseClient,
