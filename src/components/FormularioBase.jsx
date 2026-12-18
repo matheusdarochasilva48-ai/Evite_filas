@@ -14,6 +14,8 @@ import { ImHome } from "react-icons/im";
 import { enviarSolicitacao } from "../lib/solicitacoes"
 import { normalizarTelefoneBrasil } from "../lib/telefone"
 import { POLOS_RETIRADA } from "../lib/polosRetirada"
+import { getSupabaseClient } from "../lib/supabase"
+import { pedirConviteWhatsApp } from "../lib/contatoEquipe"
 import { normalizarCpf } from "../../supabase/functions/_shared/cpf.ts"
 
 const items = [
@@ -246,6 +248,37 @@ function FormularioBase({
   const [ajusteFoto, setAjusteFoto] = useState(rascunhoInicial?.ajusteFoto || { x: 50, y: 50, zoom: 1 })
   const [avisoConfirmado, setAvisoConfirmado] = useState(false)
   const [formData, setFormData] = useState(rascunhoInicial?.formData || formularioVazio)
+  const [cpfExistente, setCpfExistente] = useState(null)
+  const [avisoConvite, setAvisoConvite] = useState("")
+
+  // CPF do titular é a identidade: se já houver solicitação/conta para
+  // ele, avisa no início para não duplicar. Se a função ainda não foi
+  // publicada (preview), degrada em silêncio e o formulário segue.
+  useEffect(() => {
+    const cpf = formData.cpf.replace(/\D/g, "")
+    if (cpf.length !== 11) return
+    let ativo = true
+    const timer = setTimeout(async () => {
+      try {
+        const { data, error } = await getSupabaseClient().functions.invoke(
+          "verificar-cpf-titular", { body: { cpf } },
+        )
+        if (ativo && !error && data?.temSolicitacao) setCpfExistente({ ...data, cpfConferido: cpf })
+        else if (ativo) setCpfExistente(null)
+      } catch { if (ativo) setCpfExistente(null) }
+    }, 600)
+    return () => { ativo = false; clearTimeout(timer) }
+  }, [formData.cpf])
+
+  const pedirConvite = async () => {
+    const resultado = await pedirConviteWhatsApp({
+      nome: formData.nome, cpf: formData.cpf,
+      protocolo: cpfExistente?.protocolo || "",
+    })
+    setAvisoConvite(resultado === "copiado"
+      ? "Mensagem copiada. Envie para a equipe da Secretaria pelo WhatsApp para receber o convite."
+      : resultado === "aberto" ? "" : resultado)
+  }
 
   useEffect(() => () => {
     if (fotoPreviewUrlRef.current) URL.revokeObjectURL(fotoPreviewUrlRef.current)
@@ -921,6 +954,32 @@ function FormularioBase({
                         </Field.Root>
                       </Stack>
 
+                      {cpfExistente?.cpfConferido === formData.cpf.replace(/\D/g, "") && (
+                        <Box bg="yellow.50" borderWidth="1px" borderColor="yellow.300" borderRadius="md" p="3">
+                          <Stack gap="2">
+                            <Text fontSize="sm" fontWeight="semibold">
+                              {cpfExistente.tiposAbertos?.includes(tipoCarteirinha)
+                                ? "Este CPF já tem uma solicitação desta carteirinha."
+                                : "Este CPF já tem solicitação ou conta no Evite Filas."}
+                            </Text>
+                            <Text fontSize="xs" color="gray.700">
+                              O acesso é pelo CPF do titular e mostra todas as
+                              solicitações dele. Para não duplicar, entre na conta
+                              para acompanhar ou pedir segunda via.
+                              {cpfExistente.protocolo ? ` Protocolo: ${cpfExistente.protocolo}.` : ""}
+                            </Text>
+                            <Flex gap="2" wrap="wrap">
+                              <Button size="sm" colorPalette="blue" onClick={() => navigate("/login")}>
+                                Entrar na conta
+                              </Button>
+                              <Button size="sm" variant="outline" onClick={pedirConvite}>
+                                Pedir convite no WhatsApp
+                              </Button>
+                            </Flex>
+                            {avisoConvite && <Text fontSize="xs" color="gray.700">{avisoConvite}</Text>}
+                          </Stack>
+                        </Box>
+                      )}
                       <Stack gap="3" w="full" data-validation-field="filiacao">
                         {formData.filiacoes.map((filiacao, indice) => (
                           <Stack key={indice} direction="row" gap="3" w="full" alignItems="flex-end">
