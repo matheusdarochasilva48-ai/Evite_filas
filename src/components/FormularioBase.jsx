@@ -923,7 +923,7 @@ function FormularioBase({
                                   value={filiacao.vinculo}
                                   onChange={(event) => atualizarFiliacoes(formData.filiacoes.map((f, i) => i === indice ? { ...f, vinculo: event.target.value } : f))}
                                 >
-                                  <option value="">Pai ou mãe</option>
+                                  <option value="" disabled hidden>Pai ou mãe</option>
                                   <option value="Pai">Pai</option>
                                   <option value="Mãe">Mãe</option>
                                 </NativeSelect.Field>
