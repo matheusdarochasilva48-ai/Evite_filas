@@ -270,6 +270,25 @@ function CarteirinhaPreview({
         <Text fontSize="sm" fontWeight="medium">
           {ladoVisivel === "frente" ? "Frente" : "Verso"}
         </Text>
+        {ladoVisivel === "frente" && fotoSrc && (
+          <Stack gap="2" w="216px" maxW="100%" aria-label="Ajustes da foto">
+            <Text fontSize="sm" fontWeight="medium">
+              Arraste a foto com o mouse para ajustar a posição. Na tela sensível ao toque, arraste com um dedo e use dois dedos para aproximar.
+            </Text>
+            <label className="carteirinha-photo-adjustment">
+              <span>Zoom: {ajusteFoto.zoom.toFixed(1)}x</span>
+              <input
+                type="range"
+                min="1"
+                max="3"
+                step="0.1"
+                value={ajusteFoto.zoom}
+                onChange={(event) => onAjusteFotoChange({ zoom: Number(event.target.value) })}
+                aria-label="Zoom da foto"
+              />
+            </label>
+          </Stack>
+        )}
         <Box
           className="carteirinha-preview-flip-container"
           role="group"
@@ -309,25 +328,6 @@ function CarteirinhaPreview({
         >
           Ver {ladoVisivel === "frente" ? "verso" : "frente"}
         </Button>
-        {ladoVisivel === "frente" && fotoSrc && (
-          <Stack gap="2" w="216px" maxW="100%" aria-label="Ajustes da foto">
-            <Text fontSize="sm" fontWeight="medium">
-              Arraste a foto com o mouse para ajustar a posição. Na tela sensível ao toque, arraste com um dedo e use dois dedos para aproximar.
-            </Text>
-            <label className="carteirinha-photo-adjustment">
-              <span>Zoom: {ajusteFoto.zoom.toFixed(1)}x</span>
-              <input
-                type="range"
-                min="1"
-                max="3"
-                step="0.1"
-                value={ajusteFoto.zoom}
-                onChange={(event) => onAjusteFotoChange({ zoom: Number(event.target.value) })}
-                aria-label="Zoom da foto"
-              />
-            </label>
-          </Stack>
-        )}
       </Stack>
     </Box>
   )
