@@ -330,8 +330,16 @@ function FormularioBase({
     })
   }
 
-  const nomeFiliacaoPorVinculo = (filiacoes, vinculo) =>
-    filiacoes.find((f) => f.vinculo === vinculo && f.nome.trim())?.nome || ""
+  const nomeFiliacaoPorVinculo = (filiacoes, vinculo, dados = {}) => {
+    const alvo = normalizarBusca(vinculo)
+    const encontrada = (filiacoes || []).find(
+      (f) => normalizarBusca(f.vinculo) === alvo && String(f.nome || "").trim(),
+    )
+    if (encontrada) return encontrada.nome
+    if (alvo === "pai") return dados.filiacaoPai || ""
+    if (alvo === "mae") return dados.filiacaoMae || ""
+    return ""
+  }
 
   const atualizarFiliacoes = (novasFiliacoes) => {
     setFormData((dadosAtuais) => {
@@ -356,7 +364,7 @@ function FormularioBase({
         ...dadosAtuais,
         responsavelTipo: valor,
         responsavelNome: valor === "Pai" || valor === "Mãe"
-          ? nomeFiliacaoPorVinculo(dadosAtuais.filiacoes, valor) || dadosAtuais.responsavelNome
+          ? nomeFiliacaoPorVinculo(dadosAtuais.filiacoes, valor, dadosAtuais)
           : dadosAtuais.responsavelNome,
       }))
       if (valor !== "Outro") limparErrosValidacao(campo, "responsavelOutro")
@@ -1053,6 +1061,10 @@ function FormularioBase({
                               key={size}
                               size={size}
                               value={items.find((item) => item.title === formData.responsavelTipo)?.value || ""}
+                              onValueChange={(details) => {
+                                const item = items.find((opcao) => opcao.value === details.value)
+                                if (item) atualizarCampo("responsavelTipo", item.title)
+                              }}
                               data-validation-field="responsavelTipo"
                             >
                               <RadioCard.Label>Responsável</RadioCard.Label>
