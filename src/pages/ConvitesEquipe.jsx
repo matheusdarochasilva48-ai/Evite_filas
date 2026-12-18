@@ -510,7 +510,7 @@ function ConvitesEquipe() {
         solicitacao.protocolo || "",
         rotulosTipo[solicitacao.tipoCarteirinha] || solicitacao.tipoCarteirinha || "",
         rotulosStatus[solicitacao.status] || solicitacao.status || "",
-        (POLOS_RETIRADA.find((polo) => polo.value === solicitacao.poloRetirada)?.nomeCurto || "Não informado",
+        POLOS_RETIRADA.find((polo) => polo.value === solicitacao.poloRetirada)?.nomeCurto || "Não informado",
         formatarDataHora(solicitacao.criadoEm),
         solicitacao.entregueEm ? formatarDataHora(solicitacao.entregueEm) : "",
         seloConvite(solicitacao).texto,
