@@ -929,8 +929,8 @@ function FormularioBase({
                   {/* Step 0 — Identificação */}
                   <Steps.Content index={0}>
                     <Stack gap="4" w="full" minW="0">
-                      <Stack direction="row" gap="3" w="full">
-                        <Field.Root flex="1.5" minW="0" data-validation-field="nome" invalid={Boolean(errosValidacao.nome)}>
+                      <Stack direction={{ base: "column", md: "row" }} gap="4" w="full">
+                        <Field.Root flex="2" minW="0" data-validation-field="nome" invalid={Boolean(errosValidacao.nome)}>
                           <Field.Label>Nome completo do usuário</Field.Label>
                           <Input
                             value={formData.nome}
@@ -982,8 +982,8 @@ function FormularioBase({
                       )}
                       <Stack gap="3" w="full" data-validation-field="filiacao">
                         {formData.filiacoes.map((filiacao, indice) => (
-                          <Stack key={indice} direction="row" gap="3" w="full" alignItems="flex-end">
-                            <Field.Root w="128px" flexShrink="0">
+                          <Stack key={indice} direction={{ base: "column", sm: "row" }} gap="3" w="full" alignItems={{ base: "stretch", sm: "flex-end" }}>
+                            <Field.Root w={{ base: "full", sm: "180px" }} flexShrink="0">
                               <Field.Label>{indice === 0 ? "Filiação" : indice === 2 ? "Multiparentalidade (terceira filiação)" : `Filiação ${indice + 1}`}</Field.Label>
                               <NativeSelect.Root>
                                 <NativeSelect.Field
@@ -998,7 +998,7 @@ function FormularioBase({
                               </NativeSelect.Root>
                             </Field.Root>
                             <Field.Root flex="1" minW="0">
-                              <Field.Label>Nome completo</Field.Label>
+                              <Field.Label>Nome completo da filiação</Field.Label>
                               <Input
                                 value={filiacao.nome}
                                 onChange={(event) => atualizarFiliacoes(formData.filiacoes.map((f, i) => i === indice ? { ...f, nome: event.target.value } : f))}
@@ -1028,6 +1028,10 @@ function FormularioBase({
                             )}
                           </Stack>
                         )}
+                        <Text fontSize="xs" color="gray.600">
+                          Informe ao menos um nome de filiação. Use o + para incluir outra (até 3).
+                        </Text>
+                        {erroCampo("filiacao")}
                         <Field.Root flex="1" minW="0" data-validation-field="nascimento" invalid={Boolean(errosValidacao.nascimento)}>
                           <Field.Label>Data de nascimento</Field.Label>
                           <Input
@@ -1043,12 +1047,8 @@ function FormularioBase({
                           {erroCampo("nascimento")}
                         </Field.Root>
                       </Stack>
-                      <Text fontSize="xs" color="gray.600">
-                        Informe ao menos um nome de filiação. Use o + para incluir outra (até 3).
-                      </Text>
-                      {erroCampo("filiacao")}
 
-                      <Stack direction="row" gap="3" w="full" alignItems="flex-start">
+                      <Stack direction={{ base: "column", md: "row" }} gap="4" w="full">
                         <CampoDigitavel
                           rotulo="Estado de nascimento"
                           placeholder="Digite para buscar o estado"
@@ -1067,9 +1067,9 @@ function FormularioBase({
                           ajuda="Digite as letras e toque na cidade."
                         />
                       </Stack>
-                      <Stack direction="row" gap="3" w="full">
+                      <Stack direction="column" gap="3" w="full">
                         <Field.Root
-                          flex="1"
+                          w="full"
                           minW="0"
                           data-validation-field="tipoSanguineo"
                           invalid={Boolean(errosValidacao.tipoSanguineo)}
@@ -1106,7 +1106,6 @@ function FormularioBase({
                           </Select.Root>
                           {erroCampo("tipoSanguineo")}
                         </Field.Root>
-                        <Box flex="1" minW="0" />
                       </Stack>
                     </Stack>  
                   </Steps.Content>
