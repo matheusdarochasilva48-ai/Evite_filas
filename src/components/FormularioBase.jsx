@@ -481,14 +481,11 @@ function FormularioBase({
     if (formData.telefoneEmergencia.replace(/\D/g, "").length < 10) {
       adicionarProblema("telefoneEmergencia", 1, "Informe o telefone para emergências completo, com DDD.")
     }
-    if (
-      formData.whatsappContato &&
-      !normalizarTelefoneBrasil(formData.whatsappContato)
-    ) {
+    if (!normalizarTelefoneBrasil(formData.whatsappContato)) {
       adicionarProblema(
         "whatsappContato",
         1,
-        "Informe um WhatsApp brasileiro completo com DDD, ou deixe o campo em branco.",
+        "Informe o WhatsApp do usuário ou responsável, completo e com DDD. A equipe precisa dele para entrar em contato.",
       )
     }
     if (formData.responsavelTipo === "Outro") {
@@ -1174,7 +1171,7 @@ function FormularioBase({
                           data-validation-field="responsavelNome"
                           invalid={Boolean(errosValidacao.responsavelNome)}
                         >
-                          <Field.Label>Nome do responsável</Field.Label>
+                          <Field.Label minH="1.5rem" display="flex" alignItems="flex-end">Nome do responsável</Field.Label>
                           <Input
                             value={formData.responsavelNome}
                             onChange={(event) => atualizarCampo("responsavelNome", event.target.value)}
@@ -1194,7 +1191,7 @@ function FormularioBase({
                           data-validation-field="responsavelCpf"
                           invalid={Boolean(errosValidacao.responsavelCpf)}
                         >
-                          <Field.Label>CPF do responsável.</Field.Label>
+                          <Field.Label minH="1.5rem" display="flex" alignItems="flex-end">CPF do responsável</Field.Label>
                           <IMaskInput
                             className="mascarados"
                             mask="000.000.000-00"
@@ -1214,16 +1211,18 @@ function FormularioBase({
                           data-validation-field="whatsappContato"
                           invalid={Boolean(errosValidacao.whatsappContato)}
                         >
-                          <Field.Label>WhatsApp do solicitante ou responsável (opcional)</Field.Label>
+                          <Field.Label minH="3rem" display="flex" alignItems="flex-end">WhatsApp do usuário ou responsável</Field.Label>
                           <IMaskInput
                             className="mascarados"
                             mask="+55 (00) 00000 - 0000"
                             placeholder="+55 (00) 00000 - 0000"
                             value={formData.whatsappContato}
+                            required
+                            aria-required="true"
                             onAccept={(valor) => atualizarCampo("whatsappContato", valor)}
                           />
                           <Text color="gray.600" fontSize="xs">
-                            Para contato e convite. Acesso pelo CPF do titular.
+                            Obrigatório: a equipe usa para entrar em contato e enviar o convite. Acesso pelo CPF do titular.
                           </Text>
                           {erroCampo("whatsappContato")}
                         </Field.Root>
@@ -1233,7 +1232,7 @@ function FormularioBase({
                           data-validation-field="telefoneEmergencia"
                           invalid={Boolean(errosValidacao.telefoneEmergencia)}
                         >
-                          <Field.Label>Telefone para emergências</Field.Label>
+                          <Field.Label minH="3rem" display="flex" alignItems="flex-end">Telefone para emergências</Field.Label>
                           <IMaskInput
                             className="mascarados"
                             mask="(00) 90000 - 0000"
