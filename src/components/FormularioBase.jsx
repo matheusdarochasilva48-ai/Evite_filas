@@ -543,6 +543,12 @@ function FormularioBase({
     validarTexto("responsavelNome", 1, "Informe o nome do responsável.")
     if (!normalizarCpf(formData.responsavelCpf)) {
       adicionarProblema("responsavelCpf", 1, "Informe um CPF válido do responsável.")
+    } else if (normalizarCpf(formData.responsavelCpf) === normalizarCpf(formData.cpf)) {
+      adicionarProblema(
+        "responsavelCpf",
+        1,
+        "O CPF do responsável não pode ser o mesmo CPF do usuário. Informe o CPF de quem responde pelo usuário.",
+      )
     }
     if (formData.telefoneEmergencia.replace(/\D/g, "").length < 10) {
       adicionarProblema("telefoneEmergencia", 1, "Informe o telefone para emergências completo, com DDD.")

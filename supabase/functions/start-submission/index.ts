@@ -163,6 +163,12 @@ Deno.serve(async (request) => {
   if (!responsavelCpf) {
     return jsonResponse({ error: "Informe um CPF válido do responsável." }, 400);
   }
+  if (responsavelCpf === cpf) {
+    return jsonResponse({
+      error:
+        "O CPF do responsável não pode ser o mesmo CPF do usuário. Informe o CPF de quem responde pelo usuário.",
+    }, 400);
+  }
   const telefoneEmergencia = texto(dados.telefoneEmergencia, 30);
   const rua = texto(dados.rua, 200);
   const bairro = texto(dados.bairro, 120);
