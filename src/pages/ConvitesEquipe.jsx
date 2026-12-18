@@ -120,6 +120,7 @@ function ConvitesEquipe() {
   const [carregandoAnexos, setCarregandoAnexos] = useState("")
   const [atualizando, setAtualizando] = useState("")
   const [excluindo, setExcluindo] = useState("")
+  const [abaPorGrupo, setAbaPorGrupo] = useState({})
   const [filtroStatus, setFiltroStatus] = useState("todas")
   const [busca, setBusca] = useState("")
   const [filtroTipo, setFiltroTipo] = useState("todos")
@@ -531,8 +532,8 @@ function ConvitesEquipe() {
 
   const statusAberto = (s) => !["entregue", "recusada"].includes(s.status)
   const cpfDe = (s) => apenasDigitos(s.dadosFormulario?.cpf)
-  // Mesma pessoa: CPF quando a lista traz os dados do formulário; sem CPF,
-  // nome igual + nascimento ou WhatsApp iguais (a lista pode vir sem CPF).
+  // Mesma pessoa: CPF do titular quando a lista traz os dados do formulário;
+  // sem CPF, nome igual + nascimento ou WhatsApp iguais.
   const mesmaPessoa = (a, b) => {
     if (cpfDe(a).length === 11 && cpfDe(b).length === 11) return cpfDe(a) === cpfDe(b)
     const nomeA = normalizarBusca(a.nome)
@@ -547,26 +548,53 @@ function ConvitesEquipe() {
   const chavePessoa = (s) => cpfDe(s).length === 11
     ? `cpf-${cpfDe(s)}`
     : `nome-${normalizarBusca(s.nome)}-${s.dadosFormulario?.nascimento || apenasDigitos(s.whatsappContato)}`
+  // Responsável: CPF do responsável; sem ele, nome + telefone normalizados.
+  // Telefone sozinho nunca agrupa (pode ser genérico/compartilhado).
+  const chaveResponsavel = (s) => {
+    const cpfResp = apenasDigitos(s.dadosFormulario?.responsavelCpf)
+    if (cpfResp.length === 11) return `resp-cpf-${cpfResp}`
+    const nomeResp = normalizarBusca(s.dadosFormulario?.responsavelNome)
+    const tel = apenasDigitos(s.whatsappContato)
+    if (nomeResp && tel.length >= 10) return `resp-${nomeResp}-${tel}`
+    return ""
+  }
   const outraAbertaDe = (solicitacao) => solicitacoes.find((outra) =>
     outra.id !== solicitacao.id && statusAberto(outra) && statusAberto(solicitacao) &&
     mesmaPessoa(outra, solicitacao) &&
     outra.tipoCarteirinha !== solicitacao.tipoCarteirinha)
+
+  // Unidades da fila: um card por pessoa (abas por tipo) ou por responsável
+  // (abas por criança/tipo); o resto, card individual.
   const unidadesFila = []
-  const pessoasAgrupadas = new Set()
+  const jaAgrupadas = new Set()
+  const abertasVisiveis = solicitacoesVisiveis.filter(statusAberto)
   for (const solicitacao of solicitacoesVisiveis) {
-    const outra = outraAbertaDe(solicitacao)
-    const outraVisivel = outra && solicitacoesVisiveis.some((s) => s.id === outra.id)
-    if (outraVisivel && !pessoasAgrupadas.has(chavePessoa(solicitacao))) {
-      pessoasAgrupadas.add(chavePessoa(solicitacao))
-      unidadesFila.push({ chave: `conjunta-${chavePessoa(solicitacao)}`, conjunta: true, itens: [solicitacao, outra] })
-    } else if (!outraVisivel) {
-      unidadesFila.push({ chave: solicitacao.id, conjunta: false, itens: [solicitacao] })
+    if (jaAgrupadas.has(solicitacao.id)) continue
+    if (statusAberto(solicitacao)) {
+      const doTitular = abertasVisiveis.filter((o) => mesmaPessoa(o, solicitacao))
+      const tipos = new Set(doTitular.map((o) => o.tipoCarteirinha))
+      if (doTitular.length > 1 && tipos.size > 1) {
+        doTitular.forEach((o) => jaAgrupadas.add(o.id))
+        unidadesFila.push({ chave: `titular-${chavePessoa(solicitacao)}`, conjunta: true, tipoGrupo: "titular", itens: doTitular })
+        continue
+      }
+      const chaveResp = chaveResponsavel(solicitacao)
+      if (chaveResp) {
+        const doResponsavel = abertasVisiveis.filter((o) =>
+          !jaAgrupadas.has(o.id) && chaveResponsavel(o) === chaveResp)
+        const titulares = new Set(doResponsavel.map((o) => chavePessoa(o)))
+        if (doResponsavel.length > 1 && titulares.size > 1) {
+          doResponsavel.forEach((o) => jaAgrupadas.add(o.id))
+          unidadesFila.push({ chave: chaveResp, conjunta: true, tipoGrupo: "responsavel", itens: doResponsavel })
+          continue
+        }
+      }
     }
+    unidadesFila.push({ chave: solicitacao.id, conjunta: false, itens: [solicitacao] })
   }
 
-
-  const renderCartaoSolicitacao = (solicitacao) => (
-        <Card.Root key={solicitacao.id} position="relative">
+  const renderCartaoSolicitacao = (solicitacao, semMoldura = false) => (
+        <Card.Root key={solicitacao.id} position="relative" borderWidth={semMoldura ? "0" : undefined} boxShadow={semMoldura ? "none" : undefined} bg={semMoldura ? "transparent" : undefined}>
           <Box
             position="absolute"
             top="3"
@@ -983,19 +1011,46 @@ function ConvitesEquipe() {
           </Text>
         )}
 
-        {unidadesFila.map((unidade) => unidade.conjunta ? (
-          <Box key={unidade.chave} borderWidth="3px" borderColor="purple.500" borderRadius="lg" bg="purple.50" p="2" boxShadow="md">
-            <Box bg="purple.600" color="white" borderRadius="md" px="3" py="2" mb="2">
-              <Text fontWeight="bold" fontSize="md">
-                🌻 + 🧩 Duas carteirinhas da mesma pessoa — emitir juntas em sequência
-              </Text>
-              <Text fontSize="sm">
-                {unidade.itens[0].nome} · Girassol e CIPTEA em aberto: emita as duas para o solicitante buscar ambas de uma vez.
-              </Text>
-            </Box>
-            <Stack gap="2">{unidade.itens.map((solicitacao) => renderCartaoSolicitacao(solicitacao))}</Stack>
-          </Box>
-        ) : renderCartaoSolicitacao(unidade.itens[0]))}
+        {unidadesFila.map((unidade) => {
+          if (!unidade.conjunta) return renderCartaoSolicitacao(unidade.itens[0])
+          const ativa = unidade.itens.find((i) => i.id === abaPorGrupo[unidade.chave]) || unidade.itens[0]
+          const nomeResponsavel = unidade.itens[0].dadosFormulario?.responsavelNome
+          return (
+            <Card.Root key={unidade.chave} borderWidth="3px" borderColor="purple.500" bg="purple.50" boxShadow="md" overflow="hidden">
+              <Box bg="purple.600" color="white" px="4" py="3">
+                <Text fontWeight="bold" fontSize="md">
+                  🌻 + 🧩 {unidade.tipoGrupo === "titular"
+                    ? "Duas carteirinhas da mesma pessoa — emitir juntas em sequência"
+                    : "Mesmo responsável, mais de um solicitante — emitir e buscar juntas"}
+                </Text>
+                <Text fontSize="sm">
+                  {unidade.tipoGrupo === "titular"
+                    ? `${unidade.itens[0].nome} · Girassol e CIPTEA em aberto, para buscar ambas de uma vez.`
+                    : `Responsável: ${nomeResponsavel || "não informado"} · ${unidade.itens.length} carteirinhas em aberto, para vir uma vez só.`}
+                </Text>
+              </Box>
+              <Flex role="tablist" aria-label="Carteirinhas deste card" gap="0" wrap="wrap" bg="purple.100">
+                {unidade.itens.map((item) => (
+                  <Button
+                    key={item.id}
+                    role="tab"
+                    aria-selected={ativa.id === item.id}
+                    flex="1"
+                    minW="140px"
+                    borderRadius="0"
+                    variant={ativa.id === item.id ? "solid" : "ghost"}
+                    colorPalette="purple"
+                    onClick={() => setAbaPorGrupo((atuais) => ({ ...atuais, [unidade.chave]: item.id }))}
+                  >
+                    {item.tipoCarteirinha === "girassol" ? "🌻 Girassol" : "🧩 CIPTEA"}
+                    {unidade.tipoGrupo === "responsavel" ? ` — ${item.nome}` : ""}
+                  </Button>
+                ))}
+              </Flex>
+              {renderCartaoSolicitacao(ativa, true)}
+            </Card.Root>
+          )
+        })}
 
         <Dialog.Root
           open={Boolean(anexosAbertos)}
