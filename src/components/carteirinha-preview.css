@@ -1,0 +1,278 @@
+.carteirinha-preview-face {
+  container-type: inline-size;
+  position: relative;
+  width: 216px;
+  max-width: 100%;
+  aspect-ratio: 54 / 85.4;
+  overflow: hidden;
+  user-select: none;
+}
+
+.carteirinha-preview-flip-container {
+  position: relative;
+  width: 216px;
+  max-width: 100%;
+  aspect-ratio: 54 / 85.4;
+  perspective: 1000px;
+}
+
+.carteirinha-preview-flip-inner {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: transform 500ms ease;
+}
+
+.carteirinha-preview-flip-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.carteirinha-preview-flip-side {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  backface-visibility: hidden;
+}
+
+.carteirinha-preview-flip-back {
+  transform: rotateY(180deg);
+}
+
+.carteirinha-preview-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+}
+
+.carteirinha-preview-photo-frame {
+  position: absolute;
+  left: 29%;
+  top: 16.5%;
+  width: 42%;
+  height: 30%;
+  overflow: hidden;
+  border-radius: 12%;
+  background: #fff;
+  cursor: grab;
+  touch-action: none;
+}
+
+.carteirinha-preview-photo-frame:active {
+  cursor: grabbing;
+}
+
+.carteirinha-preview-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.carteirinha-preview-qr-placeholder {
+  position: absolute;
+  left: 70.3%;
+  top: 58.1%;
+  width: 23.9%;
+  height: 15.6%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed #4b4b4b;
+  border-radius: 4px;
+  background: #fff;
+  color: #555;
+  font-family: Arial, sans-serif;
+  font-size: clamp(5px, 2.4cqw, 7px);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.carteirinha-preview-qr-placeholder p {
+  margin: 0;
+}
+
+.carteirinha-preview-photo-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #777;
+  font-size: clamp(6px, 3cqw, 9px);
+}
+
+.carteirinha-photo-adjustment {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+}
+
+.carteirinha-photo-adjustment input {
+  width: 100%;
+  accent-color: #2563eb;
+}
+
+.carteirinha-preview-field {
+  position: absolute;
+  color: #111;
+  font-family: Arial, sans-serif;
+  font-size: clamp(5px, 3cqw, 8px);
+  font-weight: 700;
+  line-height: 1.15;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.carteirinha-preview-name {
+  color: #fff;
+  font-size: clamp(7px, 4cqw, 10px);
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 75%);
+}
+
+.carteirinha-preview-address {
+  font-size: clamp(5px, 2.7cqw, 7px);
+}
+
+.carteirinha-preview-phone {
+  color: #fff200;
+  font-size: clamp(7px, 3.8cqw, 10px);
+  font-weight: 800;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 85%);
+}
+
+.carteirinha-preview-watermark {
+  width: 145%;
+  margin-left: -22.5%;
+  padding: 1.5% 0;
+  transform: rotate(-24deg);
+  background: rgb(145 0 0 / 35%);
+  color: rgb(255 255 255 / 75%);
+  font-family: Arial, sans-serif;
+  font-size: clamp(5px, 3.2cqw, 8px);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.carteirinha-preview-watermark-layer {
+  position: absolute;
+  inset: -5% 0;
+  z-index: 2;
+  display: grid;
+  grid-template-rows: repeat(5, 1fr);
+  align-items: center;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+@media print {
+  @page {
+    size: 54mm 85.4mm;
+    margin: 0;
+  }
+
+  html,
+  body,
+  #root {
+    width: 54mm !important;
+    max-width: 54mm !important;
+    min-width: 54mm !important;
+    margin: 0 !important;
+    overflow: visible !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  .carteirinha-preview-section:not(.carteirinha-oficial-section) {
+    display: none !important;
+  }
+
+  .carteirinha-oficial-section,
+  .carteirinha-oficial-section * {
+    visibility: visible !important;
+  }
+
+  .carteirinha-oficial-section {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    display: block !important;
+    width: 54mm !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .carteirinha-oficial-pages {
+    display: block !important;
+    width: 54mm !important;
+  }
+
+  .carteirinha-oficial-page {
+    width: 54mm !important;
+    height: 85.4mm !important;
+    box-sizing: border-box !important;
+    max-width: none !important;
+    aspect-ratio: auto !important;
+    page-break-after: always;
+    break-after: page;
+  }
+
+  .carteirinha-oficial-page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  .carteirinha-preview-watermark-layer {
+    display: none !important;
+  }
+
+  /* Escala 100%: cada face ocupa exatamente 54 x 85,4 mm da página.
+     Cores exatas para a arte e os textos não saírem apagados. */
+  .carteirinha-oficial-section,
+  .carteirinha-oficial-page,
+  .carteirinha-preview-art,
+  .carteirinha-preview-photo,
+  .carteirinha-preview-field {
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+  }
+
+  .carteirinha-preview-field {
+    color: #000 !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.01em;
+    text-rendering: geometricPrecision;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .carteirinha-preview-name {
+    color: #000 !important;
+    text-shadow: none !important;
+    text-transform: uppercase !important;
+  }
+
+  .carteirinha-preview-phone {
+    color: #fff200 !important;
+    text-shadow: 0 1px 2px rgb(0 0 0 / 85%) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .carteirinha-preview-flip-inner {
+    transition: none;
+  }
+}

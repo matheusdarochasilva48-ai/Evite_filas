@@ -1,0 +1,1273 @@
+import { useEffect, useState } from "react"
+import { Box, Button, Card, Checkbox, Dialog, Field, Flex, IconButton, Image, Input, NativeSelect, Portal, Stack, Text } from "@chakra-ui/react"
+import { Link } from "react-router-dom"
+import { LuCopy } from "react-icons/lu"
+import { getSupabaseClient } from "../lib/supabase"
+import { formatarTelefoneBrasil } from "../lib/telefone"
+import { POLOS_RETIRADA } from "../lib/polosRetirada"
+
+const rotulosStatus = {
+  pendente: "Pendente",
+  recebida: "Recebida",
+  em_analise: "Em análise",
+  aprovada: "Aprovada",
+  recusada: "Recusada",
+  emitida: "Emitida",
+  disponivel_para_retirada: "Disponível para retirada",
+  entregue: "Entregue",
+}
+
+const rotulosTipo = {
+  ciptea: "CIPTEA",
+  girassol: "Girassol",
+}
+
+const ordemStatus = {
+  recebida: 0,
+  em_analise: 1,
+  aprovada: 2,
+  emitida: 3,
+  disponivel_para_retirada: 4,
+  entregue: 5,
+  recusada: 6,
+}
+
+function normalizarBusca(valor) {
+  return String(valor || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim()
+}
+
+function formatarDataHora(valor) {
+  const data = new Date(valor)
+  if (Number.isNaN(data.getTime())) return "Data não informada"
+  return new Intl.DateTimeFormat("pt-BR", {
+    dateStyle: "short",
+    timeStyle: "short",
+  }).format(data)
+}
+
+function apenasDigitos(valor) {
+  return String(valor || "").replace(/\D/g, "")
+}
+
+function seloConvite(solicitacao) {
+  if (solicitacao.vinculada) {
+    return { texto: "Convite utilizado", cor: "green" }
+  }
+  const convite = solicitacao.convite
+  if (!convite) {
+    return { texto: "Convite: verificar (função desatualizada)", cor: "gray" }
+  }
+  if (!convite.gerado) return { texto: "Convite não gerado", cor: "orange" }
+  if (convite.revogado) return { texto: "Convite revogado — gerar novo", cor: "red" }
+  if (convite.expirado) {
+    return { texto: `Convite expirado em ${formatarDataHora(convite.expiraEm)} — gerar novo`, cor: "red" }
+  }
+  return {
+    texto: `Convite gerado em ${formatarDataHora(convite.geradoEm)}, aguardando ativação`,
+    cor: "blue",
+  }
+}
+
+function formatarData(valor) {
+  if (!valor) return ""
+  const data = new Date(`${valor}T00:00:00`)
+  return Number.isNaN(data.getTime())
+    ? valor
+    : new Intl.DateTimeFormat("pt-BR").format(data)
+}
+
+const filtrosStatus = [
+  { value: "todas", label: "Todas" },
+  { value: "recebida", label: "Recebidas" },
+  { value: "em_analise", label: "Em análise" },
+  { value: "aprovada", label: "Aprovadas" },
+  { value: "recusada", label: "Recusadas" },
+  { value: "emitida", label: "Emitidas" },
+  { value: "disponivel_para_retirada", label: "Disponíveis para retirada" },
+  { value: "entregue", label: "Entregues" },
+]
+
+async function erroDaFuncao(erro, fallback) {
+  const resposta = erro?.context
+  if (resposta && typeof resposta.clone === "function") {
+    try {
+      const corpo = await resposta.clone().json()
+      if (typeof corpo.error === "string") return corpo.error
+    } catch {
+      // Usa a mensagem padrão se a resposta não tiver JSON.
+    }
+  }
+  return erro instanceof Error && erro.message ? erro.message : fallback
+}
+
+function ConvitesEquipe() {
+  const [supabase, setSupabase] = useState(null)
+  const [solicitacoes, setSolicitacoes] = useState([])
+  const [segundasVias, setSegundasVias] = useState([])
+  const [convite, setConvite] = useState(null)
+  const [anexosAbertos, setAnexosAbertos] = useState(null)
+  const [solicitacaoAprovacao, setSolicitacaoAprovacao] = useState(null)
+  const [cidsAprovados, setCidsAprovados] = useState("")
+  const [condicaoAprovada, setCondicaoAprovada] = useState("")
+  const [incluirValidade, setIncluirValidade] = useState(false)
+  const [validadeCarteirinha, setValidadeCarteirinha] = useState("")
+  const [carregando, setCarregando] = useState(true)
+  const [criando, setCriando] = useState("")
+  const [carregandoAnexos, setCarregandoAnexos] = useState("")
+  const [atualizando, setAtualizando] = useState("")
+  const [excluindo, setExcluindo] = useState("")
+  const [filtroStatus, setFiltroStatus] = useState("todas")
+  const [busca, setBusca] = useState("")
+  const [filtroTipo, setFiltroTipo] = useState("todos")
+  const [filtroPolo, setFiltroPolo] = useState("todos")
+  const [ordenacao, setOrdenacao] = useState("recentes")
+  const [solicitacaoExclusao, setSolicitacaoExclusao] = useState(null)
+  const [solicitacaoEntrega, setSolicitacaoEntrega] = useState(null)
+  const [confirmacaoExclusao, setConfirmacaoExclusao] = useState("")
+  const [erro, setErro] = useState("")
+  const [aviso, setAviso] = useState("")
+
+  const carregarSolicitacoes = async (cliente) => {
+    const { data, error } = await cliente.functions.invoke("list-applicant-requests")
+    if (error) throw new Error(await erroDaFuncao(error, "Não foi possível carregar os pedidos."))
+    setSolicitacoes(data.solicitacoes || [])
+    setSegundasVias(data.segundasVias || [])
+  }
+
+  useEffect(() => {
+    let ativo = true
+    let cliente
+    let canal
+
+    const iniciar = async () => {
+      try {
+        cliente = getSupabaseClient()
+        const { data: sessionData, error: sessionError } = await cliente.auth.getSession()
+        if (sessionError) throw sessionError
+        if (!sessionData.session) {
+          window.location.replace("/login")
+          return
+        }
+
+        const { data: perfil, error: profileError } = await cliente
+          .from("perfis")
+          .select("papel")
+          .eq("user_id", sessionData.session.user.id)
+          .single()
+        if (profileError) throw profileError
+        if (perfil.papel !== "equipe") {
+          window.location.replace("/portal")
+          return
+        }
+
+        await carregarSolicitacoes(cliente)
+        if (ativo) {
+          setSupabase(cliente)
+          canal = cliente
+            .channel(`equipe-solicitacoes-${sessionData.session.user.id}`)
+            .on(
+              "postgres_changes",
+              {
+                event: "*",
+                schema: "public",
+                table: "solicitacoes",
+              },
+              () => {
+                carregarSolicitacoes(cliente).catch((error) => {
+                  if (ativo) {
+                    setErro(error.message || "Falha ao atualizar as solicitações.")
+                  }
+                })
+              },
+            )
+            .subscribe((status) => {
+              if (status === "CHANNEL_ERROR" && ativo) {
+                setErro("Não foi possível conectar às atualizações em tempo real.")
+              }
+            })
+        }
+      } catch (error) {
+        if (ativo) {
+          setErro(
+            error instanceof Error && error.message
+              ? error.message
+              : "Não foi possível abrir a área da equipe.",
+          )
+        }
+      } finally {
+        if (ativo) setCarregando(false)
+      }
+    }
+
+    iniciar()
+    return () => {
+      ativo = false
+      if (canal && cliente) cliente.removeChannel(canal)
+    }
+  }, [])
+
+  const sair = async () => {
+    if (!supabase) return
+    try {
+      const { error: signOutError } = await supabase.auth.signOut()
+      if (signOutError) throw signOutError
+      window.location.replace("/login")
+    } catch (error) {
+      setErro(error.message || "Não foi possível encerrar a sessão.")
+    }
+  }
+
+  const gerarConvite = async (solicitacao) => {
+    if (!supabase) return
+    setErro("")
+    setAviso("")
+    setConvite(null)
+    setCriando(solicitacao.id)
+
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke(
+        "create-applicant-invite",
+        { body: { solicitacaoId: solicitacao.id } },
+      )
+      if (invokeError) {
+        throw new Error(await erroDaFuncao(invokeError, "Não foi possível gerar o convite."))
+      }
+
+      // O link não carrega telefone: o acesso é pelo CPF do titular e o
+      // WhatsApp é só contato para envio manual do convite.
+      const parametros = new URLSearchParams({
+        protocolo: data.protocolo,
+        codigo: data.codigo,
+      })
+      const link = `${window.location.origin}/ativar#${parametros.toString()}`
+      const mensagem = [
+        `*Protocolo:* ${data.protocolo}`,
+        `*Código:* ${data.codigo}`,
+        "",
+        "Crie sua senha de acesso e acompanhe o andamento da sua carteirinha clicando no link a seguir:",
+        link,
+      ].join("\n")
+      setConvite({
+        ...data,
+        link,
+        mensagem,
+      })
+      setSolicitacoes((atuais) => atuais.map((item) => item.id === solicitacao.id
+        ? {
+          ...item,
+          convite: {
+            gerado: true,
+            geradoEm: new Date().toISOString(),
+            expiraEm: data.expiraEm,
+            expirado: false,
+            usado: false,
+            revogado: false,
+          },
+        }
+        : item))
+    } catch (error) {
+      setErro(error.message || "Não foi possível gerar o convite.")
+    } finally {
+      setCriando("")
+    }
+  }
+
+  const copiarTexto = async (texto, rotulo) => {
+    setErro("")
+    setAviso("")
+    try {
+      await navigator.clipboard.writeText(texto)
+      setAviso(`${rotulo} copiado.`)
+    } catch {
+      setErro(`Não foi possível copiar ${rotulo.toLowerCase()} automaticamente. Selecione o texto e copie manualmente.`)
+    }
+  }
+
+  const copiarMensagem = () => copiarTexto(convite.mensagem, "Mensagem")
+
+  const abrirAnexos = async (solicitacao) => {
+    if (!supabase) return false
+    setErro("")
+    setAnexosAbertos(null)
+    setCarregandoAnexos(solicitacao.id)
+
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke(
+        "get-applicant-attachments",
+        { body: { solicitacaoId: solicitacao.id } },
+      )
+      if (invokeError) {
+        throw new Error(await erroDaFuncao(invokeError, "Não foi possível abrir os anexos."))
+      }
+      if (
+        typeof data?.laudo?.url !== "string" ||
+        typeof data?.laudo?.contentType !== "string" ||
+        typeof data?.foto?.url !== "string" ||
+        typeof data?.foto?.contentType !== "string"
+      ) {
+        throw new Error("O serviço retornou links incompletos para os anexos.")
+      }
+
+      setAnexosAbertos({
+        ...data,
+        nome: solicitacao.nome,
+        solicitacao,
+      })
+      return true
+    } catch (error) {
+      setErro(error.message || "Não foi possível abrir os anexos.")
+      return false
+    } finally {
+      setCarregandoAnexos("")
+    }
+  }
+
+  const iniciarAnalise = async (solicitacao) => {
+    const anexosCarregados = await abrirAnexos(solicitacao)
+    if (anexosCarregados) {
+      await alterarStatus("solicitacao", solicitacao.id, "em_analise")
+    }
+  }
+
+  const alterarStatus = async (tipo, id, status, dadosCarteirinha = {}) => {
+    if (!supabase) return
+    setErro("")
+    setAviso("")
+    setAtualizando(id)
+    try {
+      const nomeFuncao = tipo === "segunda-via"
+        ? "update-second-copy-status"
+        : "update-applicant-request-status"
+      const { error: updateError } = await supabase.functions.invoke(nomeFuncao, {
+        body: { id, status, ...dadosCarteirinha },
+      })
+      if (updateError) {
+        const mensagem = await erroDaFuncao(updateError, "Não foi possível atualizar o status.")
+        // Backend atual ainda não conhece o status "entregue" (migration
+        // pendente): mostrar erro claro em vez de mensagem genérica.
+        if (
+          status === "entregue" &&
+          /inválido|não é permitida|não foi possível/i.test(mensagem)
+        ) {
+          throw new Error(
+            "O status Entregue ainda não está ativo no servidor. Ele passa a funcionar após aplicar a atualização do banco e publicar as funções no lançamento. Nada foi alterado nesta solicitação.",
+          )
+        }
+        throw new Error(mensagem)
+      }
+      setAviso("Status atualizado.")
+      try {
+        await carregarSolicitacoes(supabase)
+      } catch (error) {
+        setErro(error.message || "Status atualizado, mas a lista não foi recarregada.")
+      }
+      return true
+    } catch (error) {
+      setErro(error.message || "Não foi possível atualizar o status.")
+      return false
+    } finally {
+      setAtualizando("")
+    }
+  }
+
+  const abrirAprovacao = (solicitacao) => {
+    setCidsAprovados(solicitacao.cidsAprovados || "")
+    setCondicaoAprovada(solicitacao.condicaoAprovada || "")
+    setIncluirValidade(Boolean(solicitacao.validadeCarteirinha))
+    setValidadeCarteirinha(solicitacao.validadeCarteirinha || "")
+    setSolicitacaoAprovacao(solicitacao)
+  }
+
+  const aprovarSolicitacao = (solicitacao) => {
+    if (solicitacao.tipoCarteirinha === "girassol") {
+      abrirAprovacao(solicitacao)
+      return
+    }
+    alterarStatus("solicitacao", solicitacao.id, "aprovada")
+  }
+
+  const salvarDadosCarteirinha = async () => {
+    if (!solicitacaoAprovacao) return
+    const status = solicitacaoAprovacao.status === "em_analise"
+      ? "aprovada"
+      : solicitacaoAprovacao.status
+    const sucesso = await alterarStatus(
+      "solicitacao",
+      solicitacaoAprovacao.id,
+      status,
+      {
+        cidsAprovados,
+        condicaoAprovada,
+        validadeCarteirinha: incluirValidade ? validadeCarteirinha : null,
+      },
+    )
+    if (sucesso) setSolicitacaoAprovacao(null)
+  }
+
+  const pedirExclusao = (solicitacao) => {
+    setConfirmacaoExclusao("")
+    setSolicitacaoExclusao(solicitacao)
+  }
+
+  const excluirSolicitacao = async (solicitacao) => {
+    if (
+      !supabase ||
+      excluindo ||
+      atualizando === solicitacao.id ||
+      carregandoAnexos === solicitacao.id ||
+      criando === solicitacao.id ||
+      confirmacaoExclusao.trim() !== solicitacao.protocolo
+    ) return
+
+    setErro("")
+    setAviso("")
+    setExcluindo(solicitacao.id)
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke(
+        "delete-applicant-request",
+        { body: { solicitacaoId: solicitacao.id } },
+      )
+      if (invokeError) {
+        throw new Error(await erroDaFuncao(invokeError, "Não foi possível excluir a solicitação."))
+      }
+      if (data?.excluida !== true) {
+        throw new Error("O serviço não confirmou a exclusão da solicitação.")
+      }
+
+      setSolicitacoes((atuais) => atuais.filter((item) => item.id !== solicitacao.id))
+      setSolicitacaoExclusao(null)
+      setConfirmacaoExclusao("")
+      setAviso(`Solicitação ${solicitacao.protocolo} e anexos excluídos.`)
+    } catch (error) {
+      setErro(error.message || "Não foi possível excluir a solicitação.")
+    } finally {
+      setExcluindo("")
+    }
+  }
+
+  const acoesPedido = {
+    recebida: [{ status: "recusada", label: "Recusar" }],
+    em_analise: [{ status: "aprovada", label: "Aprovar" }, { status: "recusada", label: "Recusar" }],
+    aprovada: [{ status: "emitida", label: "Marcar emitida" }],
+    emitida: [{ status: "disponivel_para_retirada", label: "Marcar disponível para retirada" }],
+    disponivel_para_retirada: [{ status: "entregue", label: "Marcar entregue" }],
+  }
+  const acoesSegundaVia = {
+    pendente: [{ status: "em_analise", label: "Iniciar análise" }, { status: "aprovada", label: "Aprovar" }, { status: "recusada", label: "Recusar" }],
+    em_analise: [{ status: "aprovada", label: "Aprovar" }, { status: "recusada", label: "Recusar" }],
+    aprovada: [{ status: "emitida", label: "Marcar emitida" }],
+  }
+  const termoBusca = normalizarBusca(busca)
+  const digitosBusca = apenasDigitos(busca)
+  const solicitacoesVisiveis = solicitacoes
+    .filter((solicitacao) => filtroStatus === "todas" || solicitacao.status === filtroStatus)
+    .filter((solicitacao) => filtroTipo === "todos" || solicitacao.tipoCarteirinha === filtroTipo)
+    .filter((solicitacao) => filtroPolo === "todos" || solicitacao.poloRetirada === filtroPolo)
+    .filter((solicitacao) => !termoBusca ||
+      normalizarBusca(solicitacao.nome).includes(termoBusca) ||
+      normalizarBusca(solicitacao.protocolo).includes(termoBusca) ||
+      (digitosBusca.length >= 3 &&
+        apenasDigitos(solicitacao.dadosFormulario?.cpf).includes(digitosBusca)))
+    .slice()
+    .sort((a, b) => {
+      if (ordenacao === "antigas") return new Date(a.criadoEm) - new Date(b.criadoEm)
+      if (ordenacao === "nome") return String(a.nome || "").localeCompare(String(b.nome || ""), "pt-BR")
+      if (ordenacao === "status") {
+        const diferenca = (ordemStatus[a.status] ?? 99) - (ordemStatus[b.status] ?? 99)
+        return diferenca || new Date(a.criadoEm) - new Date(b.criadoEm)
+      }
+      return new Date(b.criadoEm) - new Date(a.criadoEm)
+    })
+
+  const contar = (predicado) => solicitacoes.filter(predicado).length
+  const indicadores = [
+    { rotulo: "Total na fila", valor: solicitacoes.length },
+    { rotulo: "CIPTEA", valor: contar((s) => s.tipoCarteirinha === "ciptea") },
+    { rotulo: "Girassol", valor: contar((s) => s.tipoCarteirinha === "girassol") },
+    ...POLOS_RETIRADA.map((polo) => ({
+      rotulo: polo.label.split(" — ")[0],
+      valor: contar((s) => s.poloRetirada === polo.value),
+    })),
+    { rotulo: "Disponíveis p/ retirada", valor: contar((s) => s.status === "disponivel_para_retirada") },
+    { rotulo: "Entregues", valor: contar((s) => s.status === "entregue") },
+    { rotulo: "Acesso ativado", valor: contar((s) => s.vinculada) },
+    {
+      rotulo: "Convite pendente",
+      valor: contar((s) => !s.vinculada && s.convite && (!s.convite.gerado || s.convite.expirado || s.convite.revogado)),
+    },
+  ]
+
+  const exportarCsv = () => {
+    const escapar = (valor) => `"${String(valor ?? "").replace(/"/g, '""')}"`
+    const linhas = [
+      ["Nome", "Protocolo", "Tipo", "Status", "Polo de retirada", "Data da solicitação", "Entregue em", "Convite", "Acesso ao portal"],
+      ...solicitacoesVisiveis.map((solicitacao) => [
+        solicitacao.nome || "",
+        solicitacao.protocolo || "",
+        rotulosTipo[solicitacao.tipoCarteirinha] || solicitacao.tipoCarteirinha || "",
+        rotulosStatus[solicitacao.status] || solicitacao.status || "",
+        (POLOS_RETIRADA.find((polo) => polo.value === solicitacao.poloRetirada)?.label || "Não informado").split(" — ")[0],
+        formatarDataHora(solicitacao.criadoEm),
+        solicitacao.entregueEm ? formatarDataHora(solicitacao.entregueEm) : "",
+        seloConvite(solicitacao).texto,
+        solicitacao.vinculada ? "Ativado" : "Não ativado",
+      ]),
+    ]
+    const csv = "\uFEFF" + linhas.map((linha) => linha.map(escapar).join(";")).join("\r\n")
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }))
+    const link = document.createElement("a")
+    link.href = url
+    link.download = `fila-solicitacoes-${new Date().toISOString().slice(0, 10)}.csv`
+    link.click()
+    URL.revokeObjectURL(url)
+    setAviso(`CSV exportado com ${solicitacoesVisiveis.length} solicitação(ões) da lista filtrada (sem CPF).`)
+  }
+
+  return (
+    <Flex minH="100vh" bg="gray.50" justifyContent="center" p={{ base: 4, md: 8 }}>
+      <Stack w="full" maxW="4xl" gap="5">
+        <Flex justifyContent="space-between" alignItems="center" gap="3" wrap="wrap">
+          <Stack gap="0">
+            <Text textStyle="2xl" fontWeight="bold">Fila de solicitações</Text>
+            <Text color="gray.600">
+              Novas solicitações aparecem automaticamente enquanto esta tela estiver aberta, das mais recentes para as mais antigas. O convite de acesso ao portal é gerado manualmente em cada cartão, quando o solicitante ainda não ativou a conta.
+            </Text>
+          </Stack>
+          <Button variant="outline" onClick={sair}>Sair</Button>
+        </Flex>
+
+        {erro && <Text color="red.600" role="alert">{erro}</Text>}
+        {aviso && <Text color="green.700" role="status">{aviso}</Text>}
+        {carregando && <Text>Carregando pedidos...</Text>}
+
+        {convite && (
+          <Card.Root borderColor="blue.300" borderWidth="1px">
+            <Card.Header>
+              <Card.Title>Convite gerado</Card.Title>
+              <Card.Description>
+                Confira o destinatário antes de enviar. O código é exibido somente agora.
+                A solicitação continua na lista abaixo; o convite serve apenas para
+                ativar o acesso ao portal.
+              </Card.Description>
+            </Card.Header>
+            <Card.Body>
+              <Stack gap="3">
+                <Text><strong>Solicitante:</strong> {convite.nome || "Nome não informado"}</Text>
+                <Flex alignItems="center" justifyContent="space-between" gap="2">
+                  <Text><strong>Protocolo:</strong> {convite.protocolo}</Text>
+                  <IconButton
+                    size="sm"
+                    variant="ghost"
+                    aria-label="Copiar protocolo"
+                    onClick={() => copiarTexto(convite.protocolo, "Protocolo")}
+                  >
+                    <LuCopy />
+                  </IconButton>
+                </Flex>
+                {convite.whatsappContato ? (
+                  <>
+                    <Flex alignItems="center" justifyContent="space-between" gap="2">
+                      <Text><strong>WhatsApp:</strong> {formatarTelefoneBrasil(convite.whatsappContato)}</Text>
+                      <IconButton
+                        size="sm"
+                        variant="ghost"
+                        aria-label="Copiar WhatsApp"
+                        onClick={() => copiarTexto(formatarTelefoneBrasil(convite.whatsappContato), "WhatsApp")}
+                      >
+                        <LuCopy />
+                      </IconButton>
+                    </Flex>
+                    <Text color="gray.600" fontSize="sm">
+                      Envie o convite manualmente para esse número pelo WhatsApp. O número é só contato: o acesso ao portal é pelo CPF do titular.
+                    </Text>
+                  </>
+                ) : (
+                  <Text color="gray.600" fontSize="sm">
+                    Sem WhatsApp informado: entregue o código e o link presencialmente. O acesso ao portal é pelo CPF do titular.
+                  </Text>
+                )}
+                <Flex alignItems="center" justifyContent="space-between" gap="2">
+                  <Text><strong>Código:</strong> {convite.codigo}</Text>
+                  <IconButton
+                    size="sm"
+                    variant="ghost"
+                    aria-label="Copiar código de ativação"
+                    onClick={() => copiarTexto(convite.codigo, "Código")}
+                  >
+                    <LuCopy />
+                  </IconButton>
+                </Flex>
+                <Flex alignItems="center" justifyContent="space-between" gap="2">
+                  <Text flex="1" overflowWrap="anywhere"><strong>Link:</strong> {convite.link}</Text>
+                  <IconButton
+                    size="sm"
+                    variant="ghost"
+                    aria-label="Copiar link"
+                    onClick={() => copiarTexto(convite.link, "Link")}
+                  >
+                    <LuCopy />
+                  </IconButton>
+                </Flex>
+                <Text color="gray.600" fontSize="sm">
+                  Expira em {new Intl.DateTimeFormat("pt-BR", {
+                    dateStyle: "long",
+                    timeStyle: "short",
+                  }).format(new Date(convite.expiraEm))}
+                </Text>
+              </Stack>
+            </Card.Body>
+            <Card.Footer>
+              <Button colorPalette="blue" onClick={copiarMensagem}>
+                Copiar mensagem para envio manual
+              </Button>
+            </Card.Footer>
+          </Card.Root>
+        )}
+
+        {!carregando && solicitacoes.length === 0 && !convite && (
+          <Card.Root>
+            <Card.Body>
+              <Text>Não há solicitações.</Text>
+            </Card.Body>
+          </Card.Root>
+        )}
+
+        {solicitacoes.length > 0 && (
+          <Flex gap="2" wrap="wrap" aria-label="Filtrar solicitações por status">
+            {filtrosStatus.map((filtro) => {
+              const quantidade = filtro.value === "todas"
+                ? solicitacoes.length
+                : solicitacoes.filter((solicitacao) => solicitacao.status === filtro.value).length
+              return (
+                <Button
+                  key={filtro.value}
+                  size="sm"
+                  variant={filtroStatus === filtro.value ? "solid" : "outline"}
+                  colorPalette={filtroStatus === filtro.value ? "blue" : "gray"}
+                  aria-pressed={filtroStatus === filtro.value}
+                  onClick={() => setFiltroStatus(filtro.value)}
+                >
+                  {filtro.label} ({quantidade})
+                </Button>
+              )
+            })}
+          </Flex>
+        )}
+
+        {solicitacoes.length > 0 && (
+          <Flex gap="2" wrap="wrap" aria-label="Indicadores da fila">
+            {indicadores.map((indicador) => (
+              <Box
+                key={indicador.rotulo}
+                borderWidth="1px"
+                borderColor="gray.200"
+                borderRadius="md"
+                bg="white"
+                px="3"
+                py="2"
+                minW="110px"
+              >
+                <Text fontSize="xl" fontWeight="bold" lineHeight="1.1">{indicador.valor}</Text>
+                <Text fontSize="xs" color="gray.600">{indicador.rotulo}</Text>
+              </Box>
+            ))}
+          </Flex>
+        )}
+
+        {solicitacoes.length > 0 && (
+          <Flex gap="3" wrap="wrap" alignItems="flex-end">
+            <Field.Root flex="2" minW="220px">
+              <Field.Label>Buscar por nome, protocolo ou CPF</Field.Label>
+              <Input
+                value={busca}
+                onChange={(event) => setBusca(event.target.value)}
+                placeholder="Ex.: Maria, SM1234 ou 123.456.789-00"
+              />
+            </Field.Root>
+            <Field.Root flex="1" minW="160px">
+              <Field.Label>Tipo de carteirinha</Field.Label>
+              <NativeSelect.Root>
+                <NativeSelect.Field
+                  value={filtroTipo}
+                  onChange={(event) => setFiltroTipo(event.target.value)}
+                >
+                  <option value="todos">CIPTEA e Girassol</option>
+                  <option value="ciptea">CIPTEA</option>
+                  <option value="girassol">Girassol</option>
+                </NativeSelect.Field>
+                <NativeSelect.Indicator />
+              </NativeSelect.Root>
+            </Field.Root>
+            <Field.Root flex="1" minW="180px">
+              <Field.Label>Polo de retirada</Field.Label>
+              <NativeSelect.Root>
+                <NativeSelect.Field
+                  value={filtroPolo}
+                  onChange={(event) => setFiltroPolo(event.target.value)}
+                >
+                  <option value="todos">Todos os polos</option>
+                  {POLOS_RETIRADA.map((polo) => (
+                    <option key={polo.value} value={polo.value}>
+                      {polo.label.split(" — ")[0]}
+                    </option>
+                  ))}
+                </NativeSelect.Field>
+                <NativeSelect.Indicator />
+              </NativeSelect.Root>
+            </Field.Root>
+            <Field.Root flex="1" minW="180px">
+              <Field.Label>Ordenar por</Field.Label>
+              <NativeSelect.Root>
+                <NativeSelect.Field
+                  value={ordenacao}
+                  onChange={(event) => setOrdenacao(event.target.value)}
+                >
+                  <option value="recentes">Mais recentes primeiro</option>
+                  <option value="antigas">Mais antigas primeiro</option>
+                  <option value="status">Status (fila de trabalho)</option>
+                  <option value="nome">Nome (A–Z)</option>
+                </NativeSelect.Field>
+                <NativeSelect.Indicator />
+              </NativeSelect.Root>
+            </Field.Root>
+          </Flex>
+        )}
+
+        {solicitacoes.length > 0 && (
+          <Flex justifyContent="space-between" alignItems="center" gap="3" wrap="wrap">
+            <Text color="gray.600" fontSize="sm" role="status">
+              Mostrando {solicitacoesVisiveis.length} de {solicitacoes.length} solicitação(ões).
+            </Text>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={exportarCsv}
+              disabled={solicitacoesVisiveis.length === 0}
+            >
+              Exportar CSV da lista filtrada
+            </Button>
+          </Flex>
+        )}
+
+        {solicitacoes.length > 0 && solicitacoesVisiveis.length === 0 && (
+          <Text color="gray.600">
+            Nenhuma solicitação encontrada com esses filtros. Limpe a busca ou troque o status, o tipo ou o polo.
+          </Text>
+        )}
+
+        {solicitacoesVisiveis.map((solicitacao) => (
+          <Card.Root key={solicitacao.id}>
+            <Card.Body>
+              <Flex justifyContent="space-between" alignItems="center" gap="4" wrap="wrap">
+                <Stack gap="1">
+                  <Text fontWeight="bold">{solicitacao.nome || "Solicitante"}</Text>
+                  <Text>
+                    {rotulosTipo[solicitacao.tipoCarteirinha] || "Carteirinha"} · Protocolo: {solicitacao.protocolo}
+                  </Text>
+                  <Text color="gray.600">
+                    Solicitado em {formatarDataHora(solicitacao.criadoEm)}
+                  </Text>
+                  {solicitacao.dadosFormulario?.responsavelNome && (
+                    <Text color="gray.600">
+                      Responsável: {solicitacao.dadosFormulario.responsavelNome}
+                    </Text>
+                  )}
+                  <Flex gap="2" wrap="wrap">
+                    <Box
+                      borderWidth="1px"
+                      borderColor={`${seloConvite(solicitacao).cor}.300`}
+                      bg={`${seloConvite(solicitacao).cor}.50`}
+                      color={`${seloConvite(solicitacao).cor}.800`}
+                      borderRadius="full"
+                      px="2"
+                      py="0.5"
+                    >
+                      <Text fontSize="xs" fontWeight="semibold">
+                        {seloConvite(solicitacao).texto}
+                      </Text>
+                    </Box>
+                    <Box
+                      borderWidth="1px"
+                      borderColor={solicitacao.vinculada ? "green.300" : "gray.300"}
+                      bg={solicitacao.vinculada ? "green.50" : "gray.50"}
+                      color={solicitacao.vinculada ? "green.800" : "gray.700"}
+                      borderRadius="full"
+                      px="2"
+                      py="0.5"
+                    >
+                      <Text fontSize="xs" fontWeight="semibold">
+                        {solicitacao.vinculada ? "Acesso ativado" : "Acesso não ativado"}
+                      </Text>
+                    </Box>
+                  </Flex>
+                  <Text color="gray.600">
+                    WhatsApp: {solicitacao.whatsappContato
+                      ? formatarTelefoneBrasil(solicitacao.whatsappContato)
+                      : "Não informado (convite entregue presencialmente)"}
+                  </Text>
+                  <Text color="gray.600">
+                    Polo escolhido: {POLOS_RETIRADA.find(
+                      (polo) => polo.value === solicitacao.poloRetirada,
+                    )?.label || "Não informado"}
+                  </Text>
+                  <Text color="gray.600">
+                    Status: {rotulosStatus[solicitacao.status] || solicitacao.status}
+                  </Text>
+                  {solicitacao.status === "entregue" && (
+                    <Box
+                      borderWidth="1px"
+                      borderColor="green.300"
+                      bg="green.50"
+                      color="green.800"
+                      borderRadius="full"
+                      px="2"
+                      py="0.5"
+                      alignSelf="flex-start"
+                    >
+                      <Text fontSize="xs" fontWeight="semibold">
+                        Entregue{solicitacao.entregueEm
+                          ? ` em ${formatarDataHora(solicitacao.entregueEm)}`
+                          : ""}
+                      </Text>
+                    </Box>
+                  )}
+                </Stack>
+                <Stack direction={{ base: "column", sm: "row" }} wrap="wrap">
+                  <Button
+                    variant="outline"
+                    disabled={excluindo === solicitacao.id}
+                    onClick={() => solicitacao.status === "recebida"
+                      ? iniciarAnalise(solicitacao)
+                      : abrirAnexos(solicitacao)}
+                    loading={carregandoAnexos === solicitacao.id}
+                  >
+                    {solicitacao.status === "recebida" ? "Analisar documentos" : "Ver documentos"}
+                  </Button>
+                  {!solicitacao.vinculada && (
+                    <Button
+                      colorPalette="blue"
+                      onClick={() => gerarConvite(solicitacao)}
+                      loading={criando === solicitacao.id}
+                      disabled={excluindo === solicitacao.id}
+                    >
+                      Gerar convite
+                    </Button>
+                  )}
+                  {["aprovada", "emitida", "disponivel_para_retirada", "entregue"].includes(solicitacao.status) &&
+                    (solicitacao.tipoCarteirinha !== "girassol" ||
+                      (solicitacao.cidsAprovados && solicitacao.condicaoAprovada)) && (
+                    <Button asChild variant="outline" colorPalette="blue">
+                      <Link to={`/carteirinha/${solicitacao.id}`}>
+                        Ver carteirinha / imprimir
+                      </Link>
+                    </Button>
+                  )}
+                  {solicitacao.tipoCarteirinha === "girassol" &&
+                    ["aprovada", "emitida", "disponivel_para_retirada"].includes(solicitacao.status) && (
+                      <Button
+                        variant="outline"
+                        onClick={() => abrirAprovacao(solicitacao)}
+                        disabled={excluindo === solicitacao.id}
+                      >
+                        Editar CID(s) e condição
+                      </Button>
+                    )}
+                  {(acoesPedido[solicitacao.status] || []).map((acao) => (
+                    <Button
+                      key={acao.status}
+                      variant={acao.status === "recusada" ? "outline" : "surface"}
+                      colorPalette={acao.status === "recusada" ? "red" : "blue"}
+                      onClick={() => acao.status === "aprovada"
+                        ? aprovarSolicitacao(solicitacao)
+                        : acao.status === "entregue"
+                          ? setSolicitacaoEntrega(solicitacao)
+                          : alterarStatus("solicitacao", solicitacao.id, acao.status)}
+                      loading={atualizando === solicitacao.id}
+                      disabled={excluindo === solicitacao.id}
+                    >
+                      {acao.label}
+                    </Button>
+                  ))}
+                  <Button
+                    variant="outline"
+                    colorPalette="red"
+                    onClick={() => pedirExclusao(solicitacao)}
+                    loading={excluindo === solicitacao.id}
+                    disabled={
+                      atualizando === solicitacao.id ||
+                      carregandoAnexos === solicitacao.id ||
+                      criando === solicitacao.id
+                    }
+                  >
+                    Excluir solicitação
+                  </Button>
+                </Stack>
+              </Flex>
+            </Card.Body>
+          </Card.Root>
+        ))}
+
+        <Dialog.Root
+          open={Boolean(anexosAbertos)}
+          onOpenChange={(details) => {
+            if (!details.open) setAnexosAbertos(null)
+          }}
+        >
+          <Portal>
+            <Dialog.Backdrop />
+            <Dialog.Positioner>
+              <Dialog.Content maxW="6xl" maxH="90vh">
+                <Dialog.Header>
+                  <Stack gap="1">
+                    <Dialog.Title>
+                      Documentos da solicitação {anexosAbertos?.protocolo}
+                    </Dialog.Title>
+                    <Text color="gray.600" fontSize="sm">
+                      {anexosAbertos?.nome}
+                    </Text>
+                  </Stack>
+                </Dialog.Header>
+                <Dialog.Body overflowY="auto">
+                  {anexosAbertos && (
+                    <Flex direction={{ base: "column", xl: "row" }} gap="5" align="start">
+                      <Stack w={{ base: "full", xl: "320px" }} flexShrink="0" gap="2">
+                        <Text fontWeight="semibold">Dados informados no formulário</Text>
+                        {(() => {
+                          const sol = anexosAbertos.solicitacao || {}
+                          const dados = sol.dadosFormulario || {}
+                          const linhas = [
+                            ["Tipo", rotulosTipo[sol.tipoCarteirinha]],
+                            ["Nome do titular", dados.nome || sol.nome],
+                            ["CPF do titular", dados.cpf],
+                            ["Data de nascimento", formatarData(dados.nascimento)],
+                            ["Filiação", dados.filiacao],
+                            ["Naturalidade", [dados.naturalidadeCidade, dados.naturalidadeUf].filter(Boolean).join(" - ")],
+                            ["Tipo sanguíneo", dados.tipoSanguineo],
+                            ["Responsável", dados.responsavelNome],
+                            ["Vínculo", dados.responsavelTipo === "Outro" ? dados.responsavelOutro : dados.responsavelTipo],
+                            ["CPF do responsável", dados.responsavelCpf],
+                            ["Telefone de emergência", dados.telefoneEmergencia],
+                            ["WhatsApp", sol.whatsappContato ? formatarTelefoneBrasil(sol.whatsappContato) : "Não informado"],
+                            ["Endereço", [
+                              dados.rua && `${dados.rua}${dados.semNumero ? ", S/N" : dados.numero ? `, ${dados.numero}` : ""}`,
+                              dados.complemento,
+                              dados.bairro,
+                              [dados.cidade, dados.estado].filter(Boolean).join(" - "),
+                              dados.cep,
+                            ].filter(Boolean).join(", ")],
+                            ["Polo de retirada", POLOS_RETIRADA.find((polo) => polo.value === sol.poloRetirada)?.label],
+                            ["Status", rotulosStatus[sol.status] || sol.status],
+                            ["Solicitado em", formatarDataHora(sol.criadoEm)],
+                          ].filter(([, valor]) => valor)
+                          return (
+                            <>
+                              {linhas.map(([rotulo, valor]) => (
+                                <Text key={rotulo} fontSize="sm" overflowWrap="anywhere">
+                                  <strong>{rotulo}:</strong> {valor}
+                                </Text>
+                              ))}
+                              {!sol.dadosFormulario && (
+                                <Text color="gray.600" fontSize="sm">
+                                  Os dados completos do formulário aparecem aqui após a
+                                  atualização da função da equipe no Supabase; por enquanto,
+                                  confira nome, tipo, polo e WhatsApp acima.
+                                </Text>
+                              )}
+                            </>
+                          )
+                        })()}
+                      </Stack>
+                      <Stack flex="1" minW="0" w="full">
+                        <Text fontWeight="semibold">Laudo médico</Text>
+                        {anexosAbertos.laudo.contentType === "application/pdf" ? (
+                          <Box
+                            as="iframe"
+                            src={anexosAbertos.laudo.url}
+                            title={`Laudo médico — ${anexosAbertos.protocolo}`}
+                            w="full"
+                            h={{ base: "55vh", lg: "70vh" }}
+                            borderWidth="1px"
+                            borderColor="gray.200"
+                            borderRadius="md"
+                          />
+                        ) : (
+                          <Image
+                            src={anexosAbertos.laudo.url}
+                            alt={`Laudo médico — ${anexosAbertos.protocolo}`}
+                            w="full"
+                            maxH={{ base: "55vh", lg: "70vh" }}
+                            objectFit="contain"
+                            bg="gray.50"
+                            borderRadius="md"
+                          />
+                        )}
+                      </Stack>
+                      <Stack flex="1" minW="0" w="full">
+                        <Text fontWeight="semibold">Foto 3x4</Text>
+                        <Image
+                          src={anexosAbertos.foto.url}
+                          alt={`Foto 3x4 — ${anexosAbertos.protocolo}`}
+                          w="full"
+                          maxH={{ base: "55vh", lg: "70vh" }}
+                          objectFit="contain"
+                          bg="gray.50"
+                          borderRadius="md"
+                        />
+                      </Stack>
+                    </Flex>
+                  )}
+                </Dialog.Body>
+                <Dialog.Footer>
+                  <Button onClick={() => setAnexosAbertos(null)}>Fechar</Button>
+                </Dialog.Footer>
+              </Dialog.Content>
+            </Dialog.Positioner>
+          </Portal>
+        </Dialog.Root>
+
+        <Dialog.Root
+          open={Boolean(solicitacaoAprovacao)}
+          onOpenChange={(details) => {
+            if (!details.open) setSolicitacaoAprovacao(null)
+          }}
+        >
+          <Portal>
+            <Dialog.Backdrop />
+            <Dialog.Positioner>
+              <Dialog.Content mx="4" maxW="lg">
+                <Dialog.Header>
+                  <Dialog.Title>
+                    {solicitacaoAprovacao?.status === "em_analise"
+                      ? "Aprovar carteirinha Girassol"
+                      : "Dados aprovados da carteirinha Girassol"}
+                  </Dialog.Title>
+                </Dialog.Header>
+                <Dialog.Body>
+                  <Stack gap="4">
+                    <Text color="gray.600">
+                      Após conferir o laudo, informe os CID(s) e a condição que
+                      devem aparecer na carteirinha.
+                    </Text>
+                    <Field.Root>
+                      <Field.Label>CID(s) aprovado(s)</Field.Label>
+                      <Input
+                        value={cidsAprovados}
+                        onChange={(event) => setCidsAprovados(event.target.value)}
+                        maxLength={120}
+                        placeholder="Ex.: F84.0, F90.0"
+                        required
+                      />
+                    </Field.Root>
+                    <Field.Root>
+                      <Field.Label>Condição da carteirinha</Field.Label>
+                      <Input
+                        value={condicaoAprovada}
+                        onChange={(event) => setCondicaoAprovada(event.target.value)}
+                        maxLength={160}
+                        placeholder="Condição conforme o laudo"
+                        required
+                      />
+                    </Field.Root>
+                    <Checkbox.Root
+                      checked={incluirValidade}
+                      onCheckedChange={(detalhes) => setIncluirValidade(Boolean(detalhes.checked))}
+                    >
+                      <Checkbox.HiddenInput />
+                      <Checkbox.Control />
+                      <Checkbox.Label>Incluir validade nesta carteirinha</Checkbox.Label>
+                    </Checkbox.Root>
+                    {incluirValidade && (
+                      <Field.Root>
+                        <Field.Label>Validade da carteirinha</Field.Label>
+                        <Input
+                          type="date"
+                          value={validadeCarteirinha}
+                          onChange={(event) => setValidadeCarteirinha(event.target.value)}
+                          required
+                        />
+                        <Text color="gray.600" fontSize="sm">
+                          A data aparece na frente da carteirinha. Desligado, a carteirinha sai sem validade.
+                        </Text>
+                      </Field.Root>
+                    )}
+                  </Stack>
+                </Dialog.Body>
+                <Dialog.Footer>
+                  <Button
+                    variant="outline"
+                    onClick={() => setSolicitacaoAprovacao(null)}
+                  >
+                    Cancelar
+                  </Button>
+                  <Button
+                    colorPalette="blue"
+                    onClick={salvarDadosCarteirinha}
+                    loading={atualizando === solicitacaoAprovacao?.id}
+                    disabled={!cidsAprovados.trim() || !condicaoAprovada.trim() || (incluirValidade && !validadeCarteirinha)}
+                  >
+                    {solicitacaoAprovacao?.status === "em_analise"
+                      ? "Aprovar"
+                      : "Salvar alterações"}
+                  </Button>
+                </Dialog.Footer>
+              </Dialog.Content>
+            </Dialog.Positioner>
+          </Portal>
+        </Dialog.Root>
+
+        <Dialog.Root
+          open={Boolean(solicitacaoEntrega)}
+          onOpenChange={(details) => {
+            if (!details.open) setSolicitacaoEntrega(null)
+          }}
+        >
+          <Portal>
+            <Dialog.Backdrop />
+            <Dialog.Positioner>
+              <Dialog.Content mx="4" maxW="lg">
+                <Dialog.Header>
+                  <Dialog.Title>Marcar carteirinha como entregue?</Dialog.Title>
+                </Dialog.Header>
+                <Dialog.Body>
+                  <Text>
+                    Confirme somente se a carteirinha de{" "}
+                    <strong>{solicitacaoEntrega?.nome || "solicitante"}</strong>{" "}
+                    (protocolo <strong>{solicitacaoEntrega?.protocolo}</strong>)
+                    já foi retirada no polo. A data e a pessoa da equipe que
+                    marcou ficam registradas, e a solicitação sai da fila de
+                    retirada.
+                  </Text>
+                </Dialog.Body>
+                <Dialog.Footer>
+                  <Button variant="outline" onClick={() => setSolicitacaoEntrega(null)}>
+                    Cancelar
+                  </Button>
+                  <Button
+                    colorPalette="green"
+                    loading={atualizando === solicitacaoEntrega?.id}
+                    onClick={async () => {
+                      const sucesso = await alterarStatus(
+                        "solicitacao",
+                        solicitacaoEntrega.id,
+                        "entregue",
+                      )
+                      if (sucesso) setSolicitacaoEntrega(null)
+                    }}
+                  >
+                    Confirmar entrega
+                  </Button>
+                </Dialog.Footer>
+              </Dialog.Content>
+            </Dialog.Positioner>
+          </Portal>
+        </Dialog.Root>
+
+        <Dialog.Root
+          open={Boolean(solicitacaoExclusao)}
+          onOpenChange={(details) => {
+            if (!details.open && !excluindo) {
+              setSolicitacaoExclusao(null)
+              setConfirmacaoExclusao("")
+            }
+          }}
+        >
+          <Portal>
+            <Dialog.Backdrop />
+            <Dialog.Positioner>
+              <Dialog.Content mx="4" maxW="lg">
+                <Dialog.Header>
+                  <Dialog.Title>Excluir solicitação permanentemente?</Dialog.Title>
+                </Dialog.Header>
+                <Dialog.Body>
+                  <Stack gap="3">
+                    <Text>
+                      A solicitação <strong>{solicitacaoExclusao?.protocolo}</strong> de{" "}
+                      <strong>{solicitacaoExclusao?.nome || "solicitante"}</strong> será
+                      excluída junto com o laudo, a foto, os convites e as segundas vias
+                      relacionados. A conta de acesso do solicitante não será apagada.
+                      Esta ação não pode ser desfeita.
+                    </Text>
+                    <Field.Root>
+                      <Field.Label>
+                        Para confirmar, digite o protocolo {solicitacaoExclusao?.protocolo}
+                      </Field.Label>
+                      <Input
+                        value={confirmacaoExclusao}
+                        onChange={(event) => setConfirmacaoExclusao(event.target.value)}
+                        placeholder={solicitacaoExclusao?.protocolo}
+                        autoComplete="off"
+                      />
+                    </Field.Root>
+                  </Stack>
+                </Dialog.Body>
+                <Dialog.Footer>
+                  <Button
+                    variant="outline"
+                    disabled={Boolean(excluindo)}
+                    onClick={() => {
+                      setSolicitacaoExclusao(null)
+                      setConfirmacaoExclusao("")
+                    }}
+                  >
+                    Cancelar
+                  </Button>
+                  <Button
+                    colorPalette="red"
+                    loading={excluindo === solicitacaoExclusao?.id}
+                    disabled={confirmacaoExclusao.trim() !== solicitacaoExclusao?.protocolo}
+                    onClick={() => excluirSolicitacao(solicitacaoExclusao)}
+                  >
+                    Excluir permanentemente
+                  </Button>
+                </Dialog.Footer>
+              </Dialog.Content>
+            </Dialog.Positioner>
+          </Portal>
+        </Dialog.Root>
+
+        {segundasVias.length > 0 && (
+          <Stack gap="3">
+            <Text textStyle="xl" fontWeight="bold">Pedidos de segunda via</Text>
+            {segundasVias.map((via) => (
+              <Card.Root key={via.id}>
+                <Card.Body>
+                  <Flex justifyContent="space-between" alignItems="center" gap="4" wrap="wrap">
+                    <Stack gap="1">
+                      <Text fontWeight="bold">Protocolo: {via.protocolo}</Text>
+                      <Text>Status: {rotulosStatus[via.status] || via.status}</Text>
+                      <Text color="gray.600">
+                        Solicitada em {new Intl.DateTimeFormat("pt-BR", {
+                          dateStyle: "long",
+                          timeStyle: "short",
+                        }).format(new Date(via.criadoEm))}
+                      </Text>
+                    </Stack>
+                    <Stack direction={{ base: "column", sm: "row" }} wrap="wrap">
+                      {(acoesSegundaVia[via.status] || []).map((acao) => (
+                        <Button
+                          key={acao.status}
+                          variant={acao.status === "recusada" ? "outline" : "surface"}
+                          colorPalette={acao.status === "recusada" ? "red" : "blue"}
+                          onClick={() => alterarStatus("segunda-via", via.id, acao.status)}
+                          loading={atualizando === via.id}
+                        >
+                          {acao.label}
+                        </Button>
+                      ))}
+                    </Stack>
+                  </Flex>
+                </Card.Body>
+              </Card.Root>
+            ))}
+          </Stack>
+        )}
+      </Stack>
+    </Flex>
+  )
+}
+
+export default ConvitesEquipe

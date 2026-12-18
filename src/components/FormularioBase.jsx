@@ -1,27 +1,26 @@
-import FileUploadList from "./FileUploadList"
-import { useNavigate } from "react-router-dom"
-import { Box, ButtonGroup, Button, Card, createListCollection, Checkbox, For, Field, FileUpload,  HStack, Input, Portal, RadioCard, Stack, Select,Steps, Text} from '@chakra-ui/react'
-import { LuFileImage} from "react-icons/lu"
+import CarteirinhaPreview from "./CarteirinhaPreview"
+import { Box, Button, Card, createListCollection, NativeSelect, Checkbox, Dialog, For, Field, FileUpload, HStack, Input, Portal, RadioCard, Stack, Select, Steps, SkipNavLink, Text, Flex } from '@chakra-ui/react'
+import { LuCamera, LuFileImage } from "react-icons/lu"
 import { HiUpload } from "react-icons/hi"
 import { IMaskInput } from 'react-imask'
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import './mascaras.css'
-import { Link} from "react-router-dom"
+import { Link, useNavigate } from "react-router-dom"
+import { RiCustomerService2Fill } from "react-icons/ri";
+import { RiServiceLine } from "react-icons/ri";
+import { HiDotsCircleHorizontal } from "react-icons/hi";
+import { FaIdCard } from "react-icons/fa";
+import { ImHome } from "react-icons/im";
+import { enviarSolicitacao } from "../lib/solicitacoes"
+import { normalizarTelefoneBrasil } from "../lib/telefone"
+import { POLOS_RETIRADA } from "../lib/polosRetirada"
+import { normalizarCpf } from "../../supabase/functions/_shared/cpf.ts"
 
 const items = [
   { value: "1", title: "Pai" },
   { value: "2", title: "Mãe" },
-  { value: "3", title: "Outro"},
+  { value: "3", title: "Outro" },
 ]
-
-const frameworks = createListCollection({
-  items: [
-    { label: "React.js", value: "react" },
-    { label: "Vue.js", value: "vue" },
-    { label: "Angular", value: "angular" },
-    { label: "Svelte", value: "svelte" },
-  ],
-})
 
 const tipagem = createListCollection({
   items: [
@@ -38,337 +37,1595 @@ const tipagem = createListCollection({
 
 const steps = [
   { title: "Identificação" },
-  { title: "Naturalidade" },
   { title: "Responsável" },
   { title: "Endereço" },
-  { title: "Documentos" },
+  { title: "Anexos" },
+  { title: "Conferência" },
 ]
 
+const formularioVazio = {
+  nome: "",
+  cpf: "",
+  filiacaoPai: "",
+  filiacaoMae: "",
+  nascimento: "",
+  naturalidadeUf: "",
+  naturalidadeCidade: "",
+  responsavelTipo: "",
+  responsavelOutro: "",
+  responsavelNome: "",
+  responsavelCpf: "",
+  whatsappContato: "",
+  tipoSanguineo: "",
+  telefoneEmergencia: "",
+  cep: "",
+  rua: "",
+  numero: "",
+  semNumero: false,
+  complemento: "",
+  bairro: "",
+  cidade: "",
+  estado: "",
+  poloRetirada: "",
+}
 
-function FormularioBase({ onEnderecoEncontrado, camposExtras, banner, carteirinhaF, carteirinhaV}) {
+const CHAVE_RASCUNHO = (tipo) => `evite-filas-rascunho-${tipo || "carteirinha"}`
+const VALIDADE_RASCUNHO_MS = 7 * 24 * 60 * 60 * 1000
+
+function lerRascunho(tipo) {
+  try {
+    const bruto = localStorage.getItem(CHAVE_RASCUNHO(tipo))
+    if (!bruto) return null
+    const rascunho = JSON.parse(bruto)
+    if (
+      !rascunho ||
+      typeof rascunho !== "object" ||
+      !rascunho.formData ||
+      typeof rascunho.formData !== "object" ||
+      Date.now() - Number(rascunho.salvoEm || 0) > VALIDADE_RASCUNHO_MS
+    ) {
+      localStorage.removeItem(CHAVE_RASCUNHO(tipo))
+      return null
+    }
+    const formData = { ...formularioVazio }
+    Object.keys(formularioVazio).forEach((campo) => {
+      if (typeof rascunho.formData[campo] === typeof formularioVazio[campo]) {
+        formData[campo] = rascunho.formData[campo]
+      }
+    })
+    const temConteudo = Object.entries(formData).some(
+      ([campo, valor]) => campo !== "semNumero" && String(valor).trim(),
+    )
+    if (!temConteudo) return null
+    return {
+      formData,
+      activeStep: Math.min(Math.max(Number(rascunho.activeStep) || 0, 0), steps.length - 1),
+      declaracao: rascunho.declaracao === true,
+      preencherEnderecoManual: rascunho.preencherEnderecoManual === true,
+      enderecoEncontrado: rascunho.enderecoEncontrado === true,
+      ajusteFoto:
+        rascunho.ajusteFoto &&
+        [rascunho.ajusteFoto.x, rascunho.ajusteFoto.y, rascunho.ajusteFoto.zoom]
+          .every((valor) => Number.isFinite(valor))
+          ? rascunho.ajusteFoto
+          : { x: 50, y: 50, zoom: 1 },
+    }
+  } catch {
+    return null
+  }
+}
+
+function formatarDataResumo(valor) {
+  if (!valor) return "Não informado"
+  const data = new Date(`${valor}T00:00:00`)
+  return Number.isNaN(data.getTime())
+    ? valor
+    : new Intl.DateTimeFormat("pt-BR").format(data)
+}
+
+const nomesCamposObrigatorios = {
+  nome: "Nome completo do usuário",
+  cpf: "CPF",
+  filiacao: "Nome do pai ou da mãe",
+  nascimento: "Data de nascimento",
+  tipoSanguineo: "Tipo sanguíneo",
+  responsavelTipo: "Tipo de responsável",
+  responsavelOutro: "Vínculo do responsável",
+  responsavelNome: "Nome do responsável",
+  responsavelCpf: "CPF do responsável",
+  telefoneEmergencia: "Telefone para emergências",
+  cep: "CEP",
+  rua: "Rua",
+  numero: "Número da casa",
+  bairro: "Bairro",
+  cidade: "Cidade",
+  estado: "Estado",
+  poloRetirada: "Polo de retirada",
+  laudo: "Laudo médico",
+  foto: "Foto 3x4",
+  declaracao: "Declaração de veracidade",
+}
+
+function FormularioBase({
+  camposExtras,
+  banner,
+  tipoCarteirinha,
+  imagemFrente,
+  imagemVerso,
+}) {
   const navigate = useNavigate()
+  const [rascunhoInicial] = useState(() => lerRascunho(tipoCarteirinha))
+  const [rascunhoRestaurado, setRascunhoRestaurado] = useState(Boolean(rascunhoInicial))
+  const [secaoAberta, setSecaoAberta] = useState("")
+  const [activeStep, setActiveStep] = useState(rascunhoInicial?.activeStep || 0)
+  const [errosValidacao, setErrosValidacao] = useState({})
+  const [campoParaFocar, setCampoParaFocar] = useState("")
+  const [declaracao, setDeclaracao] = useState(rascunhoInicial?.declaracao || false)
+  const [enderecoEncontrado, setEnderecoEncontrado] = useState(rascunhoInicial?.enderecoEncontrado || false)
+  const [preencherEnderecoManual, setPreencherEnderecoManual] = useState(rascunhoInicial?.preencherEnderecoManual || false)
+  const [erroCep, setErroCep] = useState("")
+  const [erroEnvio, setErroEnvio] = useState("")
+  const [enviandoSolicitacao, setEnviandoSolicitacao] = useState(false)
+  const [arquivosSelecionados, setArquivosSelecionados] = useState({
+    laudo: null,
+    foto: null,
+  })
+  const [documentosSelecionados, setDocumentosSelecionados] = useState({
+    laudo: false,
+    foto: false,
+  })
+  const [fotoPreviewUrl, setFotoPreviewUrl] = useState("")
+  const fotoPreviewUrlRef = useRef("")
+  const fotoGaleriaInputRef = useRef(null)
+  const fotoCameraInputRef = useRef(null)
+  const [ajusteFoto, setAjusteFoto] = useState(rascunhoInicial?.ajusteFoto || { x: 50, y: 50, zoom: 1 })
+  const [avisoConfirmado, setAvisoConfirmado] = useState(false)
+  const [formData, setFormData] = useState(rascunhoInicial?.formData || formularioVazio)
 
-  const [info, setInfo] = useState('')
+  useEffect(() => () => {
+    if (fotoPreviewUrlRef.current) URL.revokeObjectURL(fotoPreviewUrlRef.current)
+  }, [])
 
-  const handleBlur = async (valor) => {
-    try{
-      const response = await fetch(`https://viacep.com.br/ws/${valor}/json/`)
+  useEffect(() => {
+    localStorage.removeItem("ultimaSolicitacao")
+  }, [])
 
-      const data = await response.json()
-      setInfo(data)
-      onEnderecoEncontrado(data) /* ler sobre */
-    }catch(erro){
-      console.log(erro)
+  useEffect(() => {
+    const temConteudo = Object.entries(formData).some(
+      ([campo, valor]) => campo !== "semNumero" && String(valor).trim(),
+    )
+    try {
+      if (!temConteudo && activeStep === 0 && !declaracao) {
+        localStorage.removeItem(CHAVE_RASCUNHO(tipoCarteirinha))
+        return
+      }
+      localStorage.setItem(
+        CHAVE_RASCUNHO(tipoCarteirinha),
+        JSON.stringify({
+          formData,
+          activeStep,
+          declaracao,
+          preencherEnderecoManual,
+          enderecoEncontrado,
+          ajusteFoto,
+          salvoEm: Date.now(),
+        }),
+      )
+    } catch {
+      // Se o navegador bloquear o armazenamento local, o formulário continua utilizável.
+    }
+  }, [
+    activeStep,
+    ajusteFoto,
+    declaracao,
+    enderecoEncontrado,
+    formData,
+    preencherEnderecoManual,
+    tipoCarteirinha,
+  ])
+
+  const limparRascunho = () => {
+    try {
+      localStorage.removeItem(CHAVE_RASCUNHO(tipoCarteirinha))
+    } catch {
+      // Ignora bloqueio de armazenamento local.
+    }
+    setFormData(formularioVazio)
+    setActiveStep(0)
+    setDeclaracao(false)
+    setEnderecoEncontrado(false)
+    setPreencherEnderecoManual(false)
+    setErroCep("")
+    setErrosValidacao({})
+    setRascunhoRestaurado(false)
+    setAjusteFoto({ x: 50, y: 50, zoom: 1 })
+    setSelectedUf("")
+    setCities([])
+    atualizarFotoSelecionada({ acceptedFiles: [] })
+    setArquivosSelecionados({ laudo: null, foto: null })
+    setDocumentosSelecionados({ laudo: false, foto: false })
+  }
+
+  useEffect(() => {
+    if (!campoParaFocar) return
+    const campo = Array.from(
+      document.querySelectorAll(`[data-validation-field="${campoParaFocar}"]`),
+    ).find((elemento) => elemento.getClientRects().length > 0)
+    if (!campo) return
+
+    campo.scrollIntoView({ behavior: "smooth", block: "center" })
+    campo.querySelector("input, select, button, [role='combobox']")?.focus({ preventScroll: true })
+  }, [activeStep, campoParaFocar])
+
+  const limparErrosValidacao = (...campos) => {
+    setErrosValidacao((errosAtuais) => {
+      const novosErros = { ...errosAtuais }
+      campos.forEach((campo) => delete novosErros[campo])
+      return novosErros
+    })
+  }
+
+  const atualizarCampo = (campo, valor) => {
+    setFormData((dadosAtuais) => ({ ...dadosAtuais, [campo]: valor }))
+    if (campo === "filiacaoPai" || campo === "filiacaoMae") {
+      const nomePai = campo === "filiacaoPai" ? valor : formData.filiacaoPai
+      const nomeMae = campo === "filiacaoMae" ? valor : formData.filiacaoMae
+      if (nomePai.trim() || nomeMae.trim()) limparErrosValidacao("filiacao")
+      return
+    }
+
+    if (campo === "responsavelTipo" && valor !== "Outro") {
+      limparErrosValidacao(campo, "responsavelOutro")
+      return
+    }
+    limparErrosValidacao(campo)
+  }
+
+  const atualizarOpcaoSemNumero = (details) => {
+    const semNumero = details.checked === true
+    setFormData((dadosAtuais) => ({
+      ...dadosAtuais,
+      semNumero,
+      numero: semNumero ? "" : dadosAtuais.numero,
+    }))
+    if (semNumero) limparErrosValidacao("numero")
+  }
+
+  const atualizarFotoSelecionada = (details) => {
+    const foto = details.acceptedFiles[0] || null
+    if (fotoPreviewUrlRef.current) URL.revokeObjectURL(fotoPreviewUrlRef.current)
+
+    const url = foto ? URL.createObjectURL(foto) : ""
+    fotoPreviewUrlRef.current = url
+    setFotoPreviewUrl(url)
+    setAjusteFoto({ x: 50, y: 50, zoom: 1 })
+    if (foto) limparErrosValidacao("foto")
+    setArquivosSelecionados((atuais) => ({ ...atuais, foto }))
+    setDocumentosSelecionados((atuais) => ({
+      ...atuais,
+      foto: Boolean(foto),
+    }))
+  }
+
+  const selecionarFotoDoInput = (event) => {
+    const foto = event.currentTarget.files?.[0]
+    if (foto) atualizarFotoSelecionada({ acceptedFiles: [foto] })
+    event.currentTarget.value = ""
+  }
+
+  const limparFotoSelecionada = () => {
+    atualizarFotoSelecionada({ acceptedFiles: [] })
+  }
+
+  const coletarProblemasValidacao = () => {
+    const camposComProblema = []
+    const adicionarProblema = (campo, etapa, mensagem) => {
+      camposComProblema.push({ campo, etapa, mensagem })
+    }
+    const validarTexto = (campo, etapa, mensagem) => {
+      if (!String(formData[campo]).trim()) adicionarProblema(campo, etapa, mensagem)
+    }
+
+    validarTexto("nome", 0, "Informe o nome completo do usuário.")
+    if (!normalizarCpf(formData.cpf)) {
+      adicionarProblema("cpf", 0, "Informe um CPF válido do titular.")
+    }
+    if (!formData.filiacaoPai.trim() && !formData.filiacaoMae.trim()) {
+      adicionarProblema("filiacao", 0, "Informe o nome do pai ou da mãe.")
+    }
+    if (!formData.nascimento) {
+      adicionarProblema("nascimento", 0, "Informe a data de nascimento.")
+    } else {
+      const nascimento = new Date(`${formData.nascimento}T00:00:00`)
+      if (Number.isNaN(nascimento.getTime()) || nascimento > new Date()) {
+        adicionarProblema("nascimento", 0, "Informe uma data de nascimento válida, sem ser uma data futura.")
+      }
+    }
+    validarTexto("tipoSanguineo", 0, "Selecione o tipo sanguíneo.")
+
+    if (!formData.responsavelTipo) {
+      adicionarProblema("responsavelTipo", 1, "Selecione quem é o responsável.")
+    }
+    validarTexto("responsavelNome", 1, "Informe o nome do responsável.")
+    if (!normalizarCpf(formData.responsavelCpf)) {
+      adicionarProblema("responsavelCpf", 1, "Informe um CPF válido do responsável.")
+    }
+    if (formData.telefoneEmergencia.replace(/\D/g, "").length < 10) {
+      adicionarProblema("telefoneEmergencia", 1, "Informe o telefone para emergências completo, com DDD.")
+    }
+    if (
+      formData.whatsappContato &&
+      !normalizarTelefoneBrasil(formData.whatsappContato)
+    ) {
+      adicionarProblema(
+        "whatsappContato",
+        1,
+        "Informe um WhatsApp brasileiro completo com DDD, ou deixe o campo em branco.",
+      )
+    }
+    if (formData.responsavelTipo === "Outro") {
+      validarTexto("responsavelOutro", 1, "Informe qual é o vínculo do responsável.")
+    }
+
+    const cepValido = formData.cep.replace(/\D/g, "").length === 8
+    if (!preencherEnderecoManual && (!cepValido || !enderecoEncontrado)) {
+      adicionarProblema(
+        "cep",
+        2,
+        erroCep || (cepValido
+          ? "Aguarde a consulta do CEP ou escolha preencher o endereço manualmente."
+          : "Informe um CEP válido ou escolha preencher o endereço manualmente."),
+      )
+    }
+    if (preencherEnderecoManual || enderecoEncontrado) {
+      validarTexto("rua", 2, "Informe a rua.")
+      if (!formData.semNumero) validarTexto("numero", 2, "Informe o número da casa ou marque “Sem número (S/N)”.")
+      validarTexto("bairro", 2, "Informe o bairro.")
+      validarTexto("cidade", 2, "Informe a cidade.")
+      validarTexto("estado", 2, "Informe o estado.")
+    }
+    validarTexto("poloRetirada", 2, "Selecione o polo onde deseja retirar a carteirinha.")
+
+    if (!documentosSelecionados.laudo) {
+      adicionarProblema("laudo", 3, "Selecione o laudo médico.")
+    }
+    if (!documentosSelecionados.foto) {
+      adicionarProblema("foto", 3, "Selecione a foto 3x4.")
+    }
+    if (!declaracao) {
+      adicionarProblema("declaracao", 3, "Marque a declaração de veracidade.")
+    }
+
+    return camposComProblema
+  }
+
+  const mostrarProblemas = (camposComProblema) => {
+    setErrosValidacao(Object.fromEntries(
+      camposComProblema.map(({ campo, mensagem }) => [campo, mensagem]),
+    ))
+    if (camposComProblema.length > 0) {
+      setActiveStep(camposComProblema[0].etapa)
+      setCampoParaFocar(camposComProblema[0].campo)
+    }
+    return camposComProblema.length === 0
+  }
+
+  const validarEtapa = (etapa) => mostrarProblemas(
+    coletarProblemasValidacao().filter((problema) => problema.etapa === etapa),
+  )
+
+  const avancarEtapa = () => {
+    if (activeStep >= steps.length - 1) return
+    if (validarEtapa(activeStep)) {
+      setErrosValidacao({})
+      setCampoParaFocar("")
+      setActiveStep(activeStep + 1)
     }
   }
 
-  
+  const voltarEtapa = () => {
+    setErrosValidacao({})
+    setCampoParaFocar("")
+    setActiveStep(Math.max(0, activeStep - 1))
+  }
+
+  const tratarMudancaEtapa = (details) => {
+    const destino = details.step
+    if (destino <= activeStep) {
+      setActiveStep(destino)
+      return
+    }
+    // Só avança uma etapa por vez e somente com a etapa atual válida.
+    if (validarEtapa(activeStep)) {
+      setErrosValidacao({})
+      setActiveStep(activeStep + 1)
+    }
+  }
+
+  const gerarSolicitacao = async () => {
+    if (!mostrarProblemas(coletarProblemasValidacao())) return
+
+    setErroEnvio("")
+    setEnviandoSolicitacao(true)
+    try {
+      const solicitacao = await enviarSolicitacao({
+        tipoCarteirinha,
+        dados: {
+          ...formData,
+          ajusteFoto,
+          preencherEnderecoManual,
+          declaracao,
+        },
+        laudo: arquivosSelecionados.laudo,
+        foto: arquivosSelecionados.foto,
+      })
+      const resumoSolicitacao = {
+        protocolo: solicitacao.protocolo,
+        nome: formData.nome,
+        criadoEm: solicitacao.criadoEm,
+        status: solicitacao.status,
+      }
+      sessionStorage.setItem("ultimaSolicitacao", JSON.stringify(resumoSolicitacao))
+      localStorage.removeItem("ultimaSolicitacao")
+      localStorage.removeItem(CHAVE_RASCUNHO(tipoCarteirinha))
+      navigate("/carteirinhaGerada")
+    } catch (erro) {
+      setErroEnvio(
+        erro instanceof Error
+          ? `Não foi possível enviar a solicitação: ${erro.message}`
+          : "Não foi possível enviar a solicitação. Tente novamente.",
+      )
+    } finally {
+      setEnviandoSolicitacao(false)
+    }
+  }
+  const [ufs, setUfs] = useState([])
+  const [cities, setCities] = useState([])
+  const [selectedUf, setSelectedUf] = useState(rascunhoInicial?.formData.naturalidadeUf || "")
+
+  const handleBlur = async (valor) => {
+    try {
+      const cep = valor.replace(/\D/g, "")
+      if (cep.length !== 8) {
+        setEnderecoEncontrado(false)
+        setErroCep("Digite um CEP com 8 números ou escolha preencher o endereço manualmente.")
+        return
+      }
+      const response = await fetch(`https://viacep.com.br/ws/${cep}/json/`)
+      if (!response.ok) throw new Error("Falha na consulta do CEP.")
+      const data = await response.json()
+      if (data.erro) {
+        setEnderecoEncontrado(false)
+        setErroCep("CEP não encontrado. Confira o número ou preencha o endereço manualmente.")
+        return
+      }
+      setFormData((dadosAtuais) => ({
+        ...dadosAtuais,
+        cep: valor,
+        rua: data.logradouro || "",
+        semNumero: false,
+        complemento: data.complemento || "",
+        bairro: data.bairro || "",
+        cidade: data.localidade || "",
+        estado: data.uf || "",
+      }))
+      setEnderecoEncontrado(true)
+      setErroCep("")
+    } catch {
+      setEnderecoEncontrado(false)
+      setErroCep("Não foi possível consultar o CEP. Tente novamente ou preencha o endereço manualmente.")
+    }
+  }
+
+  useEffect(() => {
+    fetch("https://servicodados.ibge.gov.br/api/v1/localidades/estados/")
+      .then((response) => response.json())
+      .then((data) => setUfs(Array.isArray(data) ? data : []))
+      .catch(() => setUfs([]))
+  }, [])
+
+  useEffect(() => {
+    if (!selectedUf) {
+      setCities([])
+      return
+    }
+    fetch(`https://servicodados.ibge.gov.br/api/v1/localidades/estados/${selectedUf}/municipios`)
+      .then((response) => response.json())
+      .then((data) => setCities(Array.isArray(data) ? data : []))
+      .catch(() => setCities([]))
+  }, [selectedUf])
+
+  function handleSelectedUf(event) {
+    const uf = event.target.value
+    setSelectedUf(uf)
+    setFormData((dadosAtuais) => ({
+      ...dadosAtuais,
+      naturalidadeUf: uf,
+      naturalidadeCidade: dadosAtuais.naturalidadeUf === uf
+        ? dadosAtuais.naturalidadeCidade
+        : "",
+    }))
+  }
+
+  const erroCampo = (campo) => errosValidacao[campo] && (
+    <Text color="red.600" fontSize="xs" role="alert">
+      {errosValidacao[campo]}
+    </Text>
+  )
 
   return (
+<>
+    <Dialog.Root
+      open={!avisoConfirmado}
+      closeOnEscape={false}
+      closeOnInteractOutside={false}
+    >
+      <Portal>
+        <Dialog.Backdrop />
+        <Dialog.Positioner>
+          <Dialog.Content mx="4" maxW="lg">
+            <Dialog.Header>
+              <Dialog.Title>Antes de começar</Dialog.Title>
+            </Dialog.Header>
+            <Dialog.Body>
+              <Stack gap="4">
+                <Text>
+                  Confira com atenção todos os dados e a pré-visualização da
+                  carteirinha antes de enviar. Depois que ela for emitida, não
+                  será possível reclamar de erros de preenchimento.
+                </Text>
+                <Checkbox.Root
+                  checked={avisoConfirmado}
+                  onCheckedChange={(details) => {
+                    setAvisoConfirmado(details.checked === true)
+                  }}
+                >
+                  <Checkbox.HiddenInput />
+                  <Checkbox.Control />
+                  <Checkbox.Label>Li e estou ciente</Checkbox.Label>
+                </Checkbox.Root>
+              </Stack>
+            </Dialog.Body>
+            <Dialog.Footer>
+              <Button
+                colorPalette="blue"
+                disabled={!avisoConfirmado}
+                onClick={() => setAvisoConfirmado(true)}
+              >
+                Continuar
+              </Button>
+            </Dialog.Footer>
+          </Dialog.Content>
+        </Dialog.Positioner>
+      </Portal>
+    </Dialog.Root>
 
-  
-      <Stack  direction="row">
+    <Dialog.Root
+      open={Boolean(secaoAberta)}
+      onOpenChange={(details) => {
+        if (!details.open) setSecaoAberta("")
+      }}
+    >
+      <Portal>
+        <Dialog.Backdrop />
+        <Dialog.Positioner>
+          <Dialog.Content mx="4" maxW="lg">
+            <Dialog.Header>
+              <Dialog.Title>
+                {secaoAberta === "sobre" && "Sobre as carteirinhas"}
+                {secaoAberta === "servicos" && "Serviços"}
+                {secaoAberta === "contatos" && "Contatos e polos de retirada"}
+              </Dialog.Title>
+            </Dialog.Header>
+            <Dialog.Body>
+              {secaoAberta === "sobre" && (
+                <Stack gap="3">
+                  <Text>
+                    A <strong>CIPTEA</strong> identifica pessoas com Transtorno do
+                    Espectro Autista (TEA), com o CID F84, e a{" "}
+                    <strong>Carteirinha Girassol</strong> identifica pessoas com
+                    deficiências ocultas ou invisíveis.
+                  </Text>
+                  <Text>
+                    A solicitação é feita neste site: você preenche os dados,
+                    confere a prévia da carteirinha, anexa o laudo médico e a foto
+                    3x4 e escolhe o polo de retirada. A equipe da SEMDIH analisa os
+                    documentos antes da emissão.
+                  </Text>
+                </Stack>
+              )}
+              {secaoAberta === "servicos" && (
+                <Stack gap="3">
+                  <Button asChild colorPalette="blue" variant="outline">
+                    <Link to="/FormCiptea">Solicitar CIPTEA</Link>
+                  </Button>
+                  <Button asChild colorPalette="green" variant="outline">
+                    <Link to="/FormGirassol">Solicitar Carteirinha Girassol</Link>
+                  </Button>
+                  <Button asChild variant="outline">
+                    <Link to="/login">Acompanhar minha solicitação</Link>
+                  </Button>
+                </Stack>
+              )}
+              {secaoAberta === "contatos" && (
+                <Stack gap="3">
+                  <Text>
+                    Depois da aprovação, a retirada é feita no polo escolhido na
+                    solicitação. Para acompanhar o andamento, entre com o CPF do
+                    titular em “Acompanhar minha solicitação”.
+                  </Text>
+                  {POLOS_RETIRADA.map((polo) => (
+                    <Text key={polo.value} fontSize="sm">{polo.label}</Text>
+                  ))}
+                </Stack>
+              )}
+            </Dialog.Body>
+            <Dialog.Footer>
+              <Button colorPalette="blue" onClick={() => setSecaoAberta("")}>
+                Fechar
+              </Button>
+            </Dialog.Footer>
+          </Dialog.Content>
+        </Dialog.Positioner>
+      </Portal>
+    </Dialog.Root>
+
+    <Box>
+      <SkipNavLink>Skip to Content</SkipNavLink>
+
+      {/* Simulated header with multiple navigation items */}
       
-      <Stack >
-        {/* Pagina inicial */}
-        <Button
-        onClick={() => navigate("/home")}
-        variant="solid">Página inicial
-        </Button>
+        <Box bg="gray.800" px={{ base: "2", md: "4" }} py={{ base: "2", md: "4" }} mb="1">
+          
+          
+            <HStack w="full" minW="0" wrap="nowrap" justify="space-between" gap={{ base: "1", md: "2" }}>
+              <Button asChild flex="1" minW="0" size="sm" px={{ base: "1", md: "4" }} fontSize={{ base: "xs", md: "sm" }} whiteSpace="nowrap" colorPalette="blue" variant="solid">
+                <Link to="/Home">
+                  <ImHome />Início
+                </Link>
+              </Button>
+              <Button flex="1" minW="0" size="sm" px={{ base: "1", md: "4" }} fontSize={{ base: "xs", md: "sm" }} whiteSpace="nowrap" colorPalette="blue" variant="solid" onClick={() => setSecaoAberta("sobre")}><HiDotsCircleHorizontal />Sobre</Button>
+              <Button flex="1" minW="0" size="sm" px={{ base: "1", md: "4" }} fontSize={{ base: "xs", md: "sm" }} whiteSpace="nowrap" colorPalette="blue" variant="solid" onClick={() => setSecaoAberta("servicos")}><RiServiceLine /> Serviços</Button>
+              <Button flex="1" minW="0" size="sm" px={{ base: "1", md: "4" }} fontSize={{ base: "xs", md: "sm" }} whiteSpace="nowrap" colorPalette="blue" variant="solid" onClick={() => setSecaoAberta("contatos")}><RiCustomerService2Fill /> Contatos</Button>
+            
+            </HStack>
+          
+        </Box>
       
-          <Card.Root maxW="2xl" w="100%" minW="800px" overflow="hidden" justifyContent="space-between" >
-            <Steps.Root size="sm" defaultStep={0} count={5}>
-              <Card.Header >
-                  {banner && banner}
-                <Card.Description> {/* Descrição */}
+
+      {/* SkipNavContent wrapping main content */}
+      {/*<SkipNavContent>
+        <Box p="6" bg="purple.50" borderRadius="md">
+          <Heading size="lg" mb="4">
+            Welcome to Our Site
+          </Heading>
+
+          <VStack align="start" gap="4">
+            <Text fontSize="sm" color="purple.600">
+              This is especially helpful for users with screen readers or those
+              who navigate primarily with keyboards.
+            </Text>
+          </VStack>
+        </Box>
+      </SkipNavContent>*/}
+    </Box>
+
+    {/*<Button
+  position="fixed"
+  top="4"
+  left="4"
+  zIndex="10"
+  onClick={() => navigate("/home")}
+  variant="plain"
+  aria-label="Ir para página inicial"
+>
+  <Image src="src/assets/giraCabeçaFinal.png"></Image>
+</Button> */}
+
+    <Flex w="full" minH="100vh" px={{ base: "3", md: "6" }} justifyContent="center" alignItems="flex-start" bg="gray.150">
+      <Stack w="full" maxW="1280px" minW="0">
+        <Card.Root w="full" maxW="1280px" minW="0">
+          <Steps.Root
+            size="sm"
+            step={activeStep}
+            onStepChange={tratarMudancaEtapa}
+            count={steps.length}
+          >
+            <Card.Body minW="0">
+              <Flex
+                w="full"
+                minW="0"
+                direction={{ base: "column", lg: "row" }}
+                gap={{ base: "6", lg: "8" }}
+                align="flex-start"
+              >
+              <Box w={{ base: "full", lg: "auto" }} flex="1" minW="0" display="flex" flexDirection="column">
+                {banner && <Box mb="2">{banner}</Box>}
+                <Card.Description mb="3">
                   Preencha o formulário abaixo para gerar sua identificação
                 </Card.Description>
-      
-              </Card.Header>
-      
-      
-            <Card.Body>
-              <Box >
-                <Steps.List w="100%"  mb="6" >
-                {steps.map((step, index) => (
-                  <Steps.Item key={index} index={index} title={step.title}>
-                    <Steps.Indicator />
-                    <Steps.Title>{step.title}</Steps.Title>
-                    <Steps.Separator />
-                  </Steps.Item>
-                ))}
-                </Steps.List>
-                <Stack w="full">
+                {rascunhoRestaurado && (
+                  <Box borderWidth="1px" borderColor="blue.300" bg="blue.50" borderRadius="md" p="3" mb="3" role="status">
+                    <Flex justifyContent="space-between" alignItems="center" gap="3" wrap="wrap">
+                      <Text fontSize="sm" color="blue.900">
+                        Restauramos o rascunho salvo neste aparelho. Confira os dados;
+                        o laudo e a foto precisam ser selecionados novamente na etapa Anexos.
+                      </Text>
+                      <Button size="sm" variant="outline" colorPalette="blue" onClick={limparRascunho}>
+                        Limpar rascunho
+                      </Button>
+                    </Flex>
+                  </Box>
+                )}
+                <Flex w="full" justifyContent="center" mb="2" order="0">
+                  <Box w="full" minW="0">
+                    <Text
+                      display={{ base: "block", sm: "none" }}
+                      textAlign="center"
+                      fontSize="xs"
+                      fontWeight="semibold"
+                      mb="1"
+                    >
+                      {activeStep >= steps.length
+                        ? `Etapas concluídas: ${steps.length} de ${steps.length}`
+                        : `Etapa ${activeStep + 1} de ${steps.length}: ${steps[activeStep]?.title}`}
+                    </Text>
+                    <Steps.List w={{ base: "full", sm: "fit-content" }} minW="0">
+                    {steps.map((step, index) => (
+                      <Steps.Item key={index} index={index} title={step.title} flex="1" minW="0">
+                        <Steps.Indicator/>
+                        <Steps.Title display={{ base: "none", sm: "block" }}>{step.title}</Steps.Title>
+                        <Steps.Separator />
+                      </Steps.Item>
+                    ))}
+                    </Steps.List>
+                  </Box>
+                </Flex>
+                <Box w="full" minW="0">
+                {Object.keys(errosValidacao).length > 0 && (
+                  <Box borderWidth="1px" borderColor="red.300" bg="red.50" borderRadius="md" p="3" mb="4" role="alert">
+                    <Text fontSize="sm" fontWeight="semibold" color="red.700">
+                      Confira os campos destacados antes de continuar:
+                    </Text>
+                    <Text fontSize="sm" color="red.700">
+                      {Object.keys(errosValidacao)
+                        .map((campo) => nomesCamposObrigatorios[campo])
+                        .join(", ")}
+                    </Text>
+                  </Box>
+                )}
+
+                <Stack w="full" minW="0">
+                  {/* Step 0 — Identificação */}
                   <Steps.Content index={0}>
-                  <Stack gap="4"> {/* espaçamento entre as colunas */}
-                    <Stack direction="row"> {/* Nome e CPF */}
-                      <Field.Root flex="2">
-                        <Field.Label>Nome completo do usuário</Field.Label>
-                        <Input placeholder="Digite o nome completo"/>
-                      </Field.Root>
-                      <Field.Root flex="1">
+                    <Stack gap="4" w="full" minW="0">
+                      <Stack direction={{ base: "column", md: "row" }} gap="4" w="full">
+                        <Field.Root flex="2" minW="0" data-validation-field="nome" invalid={Boolean(errosValidacao.nome)}>
+                          <Field.Label>Nome completo do usuário</Field.Label>
+                          <Input
+                            value={formData.nome}
+                            onChange={(event) => atualizarCampo("nome", event.target.value)}
+                            placeholder="Digite o nome completo"
+                            required
+                          />
+                          {erroCampo("nome")}
+                        </Field.Root>
+                        <Field.Root flex="1" minW="0" data-validation-field="cpf" invalid={Boolean(errosValidacao.cpf)}>
                           <Field.Label>CPF</Field.Label>
-                          <IMaskInput className="mascarados"
-                          mask="000.000.000-00"
-                          placeholder="000.000.000-00"
+                          <IMaskInput
+                            id="cpf"                            
+                            className="mascarados"
+                            mask="000.000.000-00"
+                            placeholder="000.000.000-00"
+                            value={formData.cpf}
+                            onAccept={(valor) => atualizarCampo("cpf", valor)}
+                          />
+                          {erroCampo("cpf")}
+                        </Field.Root>
+                      </Stack>
+
+                      <Stack
+                        direction={{ base: "column", md: "row" }}
+                        gap="4"
+                        w="full"
+                        data-validation-field="filiacao"
+                      >
+                        <Field.Root flex="1" minW="0">
+                          <Field.Label>Nome do pai (opcional)</Field.Label>
+                          <Input
+                            value={formData.filiacaoPai}
+                            onChange={(event) => atualizarCampo("filiacaoPai", event.target.value)}
+                            placeholder="Nome completo"
                           />
                         </Field.Root>
+                        <Field.Root flex="1" minW="0">
+                          <Field.Label>Nome da mãe (opcional)</Field.Label>
+                          <Input
+                            value={formData.filiacaoMae}
+                            onChange={(event) => atualizarCampo("filiacaoMae", event.target.value)}
+                            placeholder="Nome completo"
+                          />
+                        </Field.Root>
+                        <Field.Root flex="1" minW="0" data-validation-field="nascimento" invalid={Boolean(errosValidacao.nascimento)}>
+                          <Field.Label>Data de nascimento</Field.Label>
+                          <Input
+                            type="date"
+                            value={formData.nascimento}
+                            onChange={(event) => atualizarCampo("nascimento", event.target.value)}
+                            required
+                          />
+                          <Text color="gray.600" fontSize="xs">
+                            No celular, toque no campo e escolha dia, mês e ano no
+                            calendário — não precisa digitar as barras.
+                          </Text>
+                          {erroCampo("nascimento")}
+                        </Field.Root>
+                      </Stack>
+                      <Text fontSize="xs" color="gray.600">
+                        Informe ao menos um nome de filiação; o outro pode ficar em branco.
+                      </Text>
+                      {erroCampo("filiacao")}
+
+                      <Stack direction={{ base: "column", md: "row" }} gap="4" w="full">
+                        <Field.Root flex="1" minW="0">
+                          <Field.Label>Estado de nascimento</Field.Label>
+                          <NativeSelect.Root>
+                            <NativeSelect.Field
+                              name="uf"
+                              id="uf"
+                              value={selectedUf}
+                              onChange={handleSelectedUf}
+                            >
+                              <option value="">Selecione o estado</option>
+                              {ufs.map((uf) => (
+                                <option key={uf.id} value={uf.sigla}>{uf.nome}</option>
+                              ))}
+                            </NativeSelect.Field>
+                            <NativeSelect.Indicator />
+                          </NativeSelect.Root>
+                        </Field.Root>
+                        <Field.Root flex="1" minW="0">
+                          <Field.Label>Cidade de nascimento</Field.Label>
+                          <NativeSelect.Root>
+                            <NativeSelect.Field
+                              name="cities"
+                              id="cities"
+                              value={formData.naturalidadeCidade}
+                              onChange={(event) => atualizarCampo("naturalidadeCidade", event.target.value)}
+                            >
+                              <option value="">Selecione a cidade</option>
+                              {formData.naturalidadeCidade &&
+                                !cities.some((city) => city.nome === formData.naturalidadeCidade) && (
+                                  <option value={formData.naturalidadeCidade}>
+                                    {formData.naturalidadeCidade}
+                                  </option>
+                                )}
+                              {cities.map((city) => (
+                                <option key={city.id} value={city.nome}>{city.nome}</option>
+                              ))}
+                            </NativeSelect.Field>
+                            <NativeSelect.Indicator />
+                          </NativeSelect.Root>
+                        </Field.Root>
+                        <Field.Root
+                          flex="1"
+                          minW="0"
+                          data-validation-field="tipoSanguineo"
+                          invalid={Boolean(errosValidacao.tipoSanguineo)}
+                        >
+                          <Select.Root
+                            collection={tipagem}
+                            size="md"
+                            width="full"
+                            value={formData.tipoSanguineo ? [formData.tipoSanguineo] : []}
+                            onValueChange={(details) => atualizarCampo("tipoSanguineo", details.value[0] || "")}
+                          >
+                            <Select.HiddenSelect />
+                            <Select.Label>Tipo sanguíneo</Select.Label>
+                            <Select.Control>
+                              <Select.Trigger>
+                                <Select.ValueText placeholder="Selecione" />
+                              </Select.Trigger>
+                              <Select.IndicatorGroup>
+                                <Select.Indicator />
+                              </Select.IndicatorGroup>
+                            </Select.Control>
+                            <Portal>
+                              <Select.Positioner>
+                                <Select.Content>
+                                  {tipagem.items.map((tipagem) => (
+                                    <Select.Item item={tipagem} key={tipagem.value}>
+                                      {tipagem.label}
+                                      <Select.ItemIndicator />
+                                    </Select.Item>
+                                  ))}
+                                </Select.Content>
+                              </Select.Positioner>
+                            </Portal>
+                          </Select.Root>
+                          {erroCampo("tipoSanguineo")}
+                        </Field.Root>
+                      </Stack>
+                    </Stack>  
+                  </Steps.Content>
+
+                  {camposExtras && camposExtras}                                   
+
+                  {/* Step 1 — Responsável */}
+                  <Steps.Content index={1}>
+                    <Stack gap="4">
+                      <Stack gap="4">
+                        <For each={["sm"]}>
+                          {(size) => (
+                            <RadioCard.Root
+                              key={size}
+                              size={size}
+                              value={items.find((item) => item.title === formData.responsavelTipo)?.value || ""}
+                              data-validation-field="responsavelTipo"
+                            >
+                              <RadioCard.Label>Responsável</RadioCard.Label>
+                              <HStack align="stretch" wrap="wrap">
+                                {items.map((item) => (
+                                  <RadioCard.Item
+                                    key={item.value}
+                                    value={item.value}
+                                    onClick={() => atualizarCampo("responsavelTipo", item.title)}
+                                  >
+                                    <RadioCard.ItemHiddenInput />
+                                    <RadioCard.ItemControl>
+                                      <RadioCard.ItemText>{item.title}</RadioCard.ItemText>
+                                      <RadioCard.ItemIndicator />
+                                    </RadioCard.ItemControl>
+                                  </RadioCard.Item>
+                                ))}
+                              </HStack>
+                              {erroCampo("responsavelTipo")}
+                            </RadioCard.Root>
+                          )}
+                        </For>
+                      </Stack>
+
+                      {formData.responsavelTipo === "Outro" && (
+                        <Field.Root
+                          data-validation-field="responsavelOutro"
+                          invalid={Boolean(errosValidacao.responsavelOutro)}
+                        >
+                          <Field.Label>Qual é o vínculo do responsável?</Field.Label>
+                          <Input
+                            value={formData.responsavelOutro}
+                            onChange={(event) => atualizarCampo("responsavelOutro", event.target.value)}
+                            placeholder="Ex.: avó, tio, tutor legal"
+                            required
+                          />
+                          {erroCampo("responsavelOutro")}
+                        </Field.Root>
+                      )}
+
+                      <Stack direction={{ base: "column", md: "row" }} gap="4" w="full">
+                        <Field.Root
+                          flex="1"
+                          minW="0"
+                          data-validation-field="responsavelNome"
+                          invalid={Boolean(errosValidacao.responsavelNome)}
+                        >
+                          <Field.Label>Nome do responsável</Field.Label>
+                          <Input
+                            value={formData.responsavelNome}
+                            onChange={(event) => atualizarCampo("responsavelNome", event.target.value)}
+                            placeholder="Sua resposta"
+                            required
+                          />
+                          {erroCampo("responsavelNome")}
+                        </Field.Root>
+                        <Field.Root
+                          flex="1"
+                          minW="0"
+                          data-validation-field="responsavelCpf"
+                          invalid={Boolean(errosValidacao.responsavelCpf)}
+                        >
+                          <Field.Label>CPF do responsável.</Field.Label>
+                          <IMaskInput
+                            className="mascarados"
+                            mask="000.000.000-00"
+                            placeholder="000.000.000-00"
+                            value={formData.responsavelCpf}
+                            onAccept={(valor) => atualizarCampo("responsavelCpf", valor)}
+                          />
+                          {erroCampo("responsavelCpf")}
+                        </Field.Root>
+                      </Stack>
+                      
+                    
+                      <Stack w="full">
+                        <Field.Root
+                          w="full"
+                          data-validation-field="whatsappContato"
+                          invalid={Boolean(errosValidacao.whatsappContato)}
+                        >
+                          <Field.Label>WhatsApp do solicitante ou responsável (opcional)</Field.Label>
+                          <IMaskInput
+                            className="mascarados"
+                            mask="+55 (00) 00000 - 0000"
+                            placeholder="+55 (00) 00000 - 0000"
+                            value={formData.whatsappContato}
+                            onAccept={(valor) => atualizarCampo("whatsappContato", valor)}
+                          />
+                          <Text color="gray.600" fontSize="xs">
+                            Use este número para contato e para receber o convite. O acesso ao portal é feito pelo CPF do titular. Sem WhatsApp, a equipe fará o atendimento presencialmente.
+                          </Text>
+                          {erroCampo("whatsappContato")}
+                        </Field.Root>
+                        <Field.Root
+                          w="full"
+                          data-validation-field="telefoneEmergencia"
+                          invalid={Boolean(errosValidacao.telefoneEmergencia)}
+                        >
+                          <Field.Label>Telefone para emergências</Field.Label>
+                          <IMaskInput
+                            className="mascarados"
+                            mask="(00) 90000 - 0000"
+                            placeholder="(00) 00000 - 0000"
+                            value={formData.telefoneEmergencia}
+                            onAccept={(valor) => atualizarCampo("telefoneEmergencia", valor)}
+                          />
+                          {erroCampo("telefoneEmergencia")}
+                        </Field.Root>
+                      </Stack>
                     </Stack>
-                    <Stack direction="row"> {/* Filiação e data de nascimento*/}
-                      <Field.Root flex="2">
-                      <Field.Label >Filiação (nome completo dos pais que constam no documento)</Field.Label>
-                      <Input placeholder="Sua resposta" />
-                    </Field.Root>
-                      <Field.Root flex="1">
-                        <Field.Label>Data de nascimento</Field.Label>
-                        <Input type="date" />
+                  </Steps.Content>
+
+                  {/* Step 2 — Endereço */}
+                  <Steps.Content index={2}>
+                    <Stack gap="4">
+                      <Stack
+                        direction={{ base: "column", sm: "row" }}
+                        gap="4"
+                        w="full"
+                        alignItems={{ base: "stretch", sm: "flex-end" }}
+                      >
+                        <Field.Root
+                          flex="1"
+                          minW="0"
+                          data-validation-field="cep"
+                          invalid={Boolean(errosValidacao.cep)}
+                        >
+                          <Field.Label>CEP</Field.Label>
+                          <IMaskInput
+                            className="mascarados"
+                            mask="00000-000"
+                            placeholder="00000-000"
+                            value={formData.cep}
+                            onAccept={(valor) => {
+                              setFormData((dadosAtuais) => ({
+                                ...dadosAtuais,
+                                cep: valor,
+                                rua: "",
+                                numero: "",
+                                semNumero: false,
+                                complemento: "",
+                                bairro: "",
+                                cidade: "",
+                                estado: "",
+                              }))
+                              setEnderecoEncontrado(false)
+                              setErroCep("")
+                              limparErrosValidacao("cep", "rua", "numero", "bairro", "cidade", "estado")
+                              if (valor.replace(/\D/g, "").length === 8 && !preencherEnderecoManual) {
+                                handleBlur(valor)
+                              }
+                            }}
+                          />
+                          {erroCampo("cep")}
+                          {!errosValidacao.cep && erroCep && (
+                            <Text color="red.600" fontSize="xs" role="alert">
+                              {erroCep}
+                            </Text>
+                          )}
+                        </Field.Root>
+                        <Checkbox.Root
+                          checked={preencherEnderecoManual}
+                          onCheckedChange={(details) => {
+                            const preenchimentoManual = details.checked === true
+                            setPreencherEnderecoManual(preenchimentoManual)
+                            setErroCep("")
+                            if (preenchimentoManual) limparErrosValidacao("cep")
+                            if (!preenchimentoManual && formData.cep.replace(/\D/g, "").length === 8) {
+                              handleBlur(formData.cep)
+                            }
+                          }}
+                          alignSelf={{ base: "flex-start", sm: "center" }}
+                        >
+                          <Checkbox.HiddenInput />
+                          <Checkbox.Control />
+                          <Checkbox.Label>Não sei meu CEP</Checkbox.Label>
+                        </Checkbox.Root>
+                      </Stack>
+
+                      {enderecoEncontrado && (
+                        <Text color="gray.600" fontSize="sm">
+                          Endereço localizado pelo CEP. Confira os dados e complete ou edite o que for necessário.
+                        </Text>
+                      )}
+
+                      {(enderecoEncontrado || preencherEnderecoManual) && (
+                        <Stack gap="4">
+                          <Stack direction={{ base: "column", md: "row" }} gap="4" w="full">
+                            <Field.Root
+                              flex="1"
+                              minW="0"
+                              data-validation-field="rua"
+                              invalid={Boolean(errosValidacao.rua)}
+                            >
+                              <Field.Label>Rua</Field.Label>
+                              <Input
+                                placeholder="Rua"
+                                value={formData.rua}
+                                onChange={(event) => atualizarCampo("rua", event.target.value)}
+                              />
+                              {erroCampo("rua")}
+                            </Field.Root>
+                            <Stack
+                              direction={{ base: "column", sm: "row" }}
+                              flexShrink="0"
+                              gap="2"
+                              alignItems="flex-start"
+                            >
+                              <Box
+                                w="160px"
+                                flexShrink="0"
+                                data-validation-field="numero"
+                              >
+                                <Text id="numero-label" display="block" fontSize="sm" fontWeight="medium" mb="1">
+                                  Nº da casa
+                                </Text>
+                                {formData.semNumero ? (
+                                  <Checkbox.Root
+                                    checked
+                                    size="sm"
+                                    w="full"
+                                    h="40px"
+                                    px="3"
+                                    borderWidth="1px"
+                                    borderColor="blue.400"
+                                    borderRadius="md"
+                                    bg="blue.50"
+                                    aria-label="Sem número. Desmarque para informar o número da casa."
+                                    onCheckedChange={atualizarOpcaoSemNumero}
+                                  >
+                                    <Checkbox.HiddenInput />
+                                    <Checkbox.Control />
+                                    <Checkbox.Label>Sem número</Checkbox.Label>
+                                  </Checkbox.Root>
+                                ) : (
+                                  <>
+                                    <Input
+                                      id="numero"
+                                      aria-labelledby="numero-label"
+                                      placeholder="Nº"
+                                      value={formData.numero}
+                                      aria-invalid={Boolean(errosValidacao.numero)}
+                                      onChange={(event) => atualizarCampo("numero", event.target.value)}
+                                    />
+                                    {erroCampo("numero")}
+                                  </>
+                                )}
+                              </Box>
+                              {!formData.semNumero && (
+                                <Checkbox.Root
+                                  checked={false}
+                                  size="sm"
+                                  flexShrink="0"
+                                  whiteSpace="nowrap"
+                                  mt={{ base: "2", sm: "6" }}
+                                  px="2"
+                                  py="1"
+                                  borderWidth="1px"
+                                  borderColor="gray.200"
+                                  borderRadius="md"
+                                  bg="gray.50"
+                                  aria-label="Marcar endereço sem número; exibir S/N na carteirinha"
+                                  onCheckedChange={atualizarOpcaoSemNumero}
+                                >
+                                  <Checkbox.HiddenInput />
+                                  <Checkbox.Control />
+                                  <Checkbox.Label>Sem número</Checkbox.Label>
+                                </Checkbox.Root>
+                              )}
+                            </Stack>
+                            <Field.Root
+                              flex="1"
+                              minW="0"
+                              data-validation-field="bairro"
+                              invalid={Boolean(errosValidacao.bairro)}
+                            >
+                              <Field.Label>Bairro</Field.Label>
+                              <Input
+                                placeholder="Bairro"
+                                value={formData.bairro}
+                                onChange={(event) => atualizarCampo("bairro", event.target.value)}
+                              />
+                              {erroCampo("bairro")}
+                            </Field.Root>
+                          </Stack>
+                          <Stack direction={{ base: "column", md: "row" }} gap="4" w="full">
+                            <Field.Root
+                              flex="2"
+                              minW="0"
+                              data-validation-field="cidade"
+                              invalid={Boolean(errosValidacao.cidade)}
+                            >
+                              <Field.Label>Cidade</Field.Label>
+                              <Input
+                                placeholder="Cidade"
+                                value={formData.cidade}
+                                onChange={(event) => atualizarCampo("cidade", event.target.value)}
+                              />
+                              {erroCampo("cidade")}
+                            </Field.Root>
+                            <Field.Root
+                              flex="1"
+                              minW="0"
+                              data-validation-field="estado"
+                              invalid={Boolean(errosValidacao.estado)}
+                            >
+                              <Field.Label>Estado</Field.Label>
+                              <Input
+                                placeholder="Estado"
+                                value={formData.estado}
+                                onChange={(event) => atualizarCampo("estado", event.target.value)}
+                              />
+                              {erroCampo("estado")}
+                            </Field.Root>
+                            <Field.Root flex="2.5" minW="0">
+                              <Field.Label>Complemento ou referência (opcional)</Field.Label>
+                              <Input
+                                placeholder="Quadra/lote, bloco, casa dos fundos"
+                                value={formData.complemento}
+                                onChange={(event) => atualizarCampo("complemento", event.target.value)}
+                              />
+                            </Field.Root>
+                          </Stack>
+                        </Stack>
+                      )}
+                      <Field.Root
+                        w="full"
+                        data-validation-field="poloRetirada"
+                        invalid={Boolean(errosValidacao.poloRetirada)}
+                      >
+                        <Field.Label>Polo de preferência para retirada da carteirinha</Field.Label>
+                        <NativeSelect.Root>
+                          <NativeSelect.Field
+                            name="poloRetirada"
+                            value={formData.poloRetirada}
+                            onChange={(event) => atualizarCampo("poloRetirada", event.target.value)}
+                            required
+                          >
+                            <option value="">Selecione um polo</option>
+                            {POLOS_RETIRADA.map((polo) => (
+                              <option key={polo.value} value={polo.value}>
+                                {polo.label}
+                              </option>
+                            ))}
+                          </NativeSelect.Field>
+                          <NativeSelect.Indicator />
+                        </NativeSelect.Root>
+                        {formData.poloRetirada && (
+                          <Text color="gray.600" fontSize="xs" overflowWrap="anywhere">
+                            Retirada em: {POLOS_RETIRADA.find(
+                              (polo) => polo.value === formData.poloRetirada,
+                            )?.label}
+                          </Text>
+                        )}
+                        {erroCampo("poloRetirada")}
                       </Field.Root>
                     </Stack>
-                  </Stack>
-                    </Steps.Content>
-                    {camposExtras && camposExtras}
-                    <Steps.Content index={1}> {/* naturalidade */}
-                    <Stack gap="4"> {/* espaçamento entre as colunas */}
-                      <Stack direction="row">  {/* Estado e Municipio */}
-                        <Select.Root collection={frameworks} size="md" >
-                              <Select.HiddenSelect />
-                              <Select.Label>Estado em que nasceu</Select.Label>
-                              <Select.Control>
-                        <Select.Trigger>
-                          <Select.ValueText placeholder="Estado" />
-                        </Select.Trigger>
-                        <Select.IndicatorGroup>
-                          <Select.Indicator />
-                        </Select.IndicatorGroup>
-                              </Select.Control>
-                              <Portal>
-                        <Select.Positioner>
-                          <Select.Content>
-                            {frameworks.items.map((framework) => (
-                              <Select.Item item={framework} key={framework.value}>
-                                {framework.label}
-                                <Select.ItemIndicator />
-                              </Select.Item>
-                            ))}
-                          </Select.Content>
-                        </Select.Positioner>
-                              </Portal>
-                        </Select.Root>
-                        <Select.Root collection={frameworks} size="md">
-                              <Select.HiddenSelect />
-                              <Select.Label>Município em que nasceu</Select.Label>
-                              <Select.Control>
-                        <Select.Trigger>
-                          <Select.ValueText placeholder="Município" />
-                        </Select.Trigger>
-                        <Select.IndicatorGroup>
-                          <Select.Indicator />
-                        </Select.IndicatorGroup>
-                              </Select.Control>
-                              <Portal>
-                        <Select.Positioner>
-                          <Select.Content>
-                            {frameworks.items.map((framework) => (
-                              <Select.Item item={framework} key={framework.value}>
-                                {framework.label}
-                                <Select.ItemIndicator />
-                              </Select.Item>
-                            ))}
-                          </Select.Content>
-                        </Select.Positioner>
-                              </Portal>
-                        </Select.Root>
-                      </Stack>
-                       <Stack direction="row" >  {/*SANGUE E TEL  */}
-                        <Select.Root collection={tipagem} size="md" width="320px">
-                              <Select.HiddenSelect />
-                              <Select.Label>Tipo sanguíneo</Select.Label>
-                              <Select.Control>
-                        <Select.Trigger>
-                          <Select.ValueText placeholder="Tipo" />
-                        </Select.Trigger>
-                        <Select.IndicatorGroup>
-                          <Select.Indicator />
-                        </Select.IndicatorGroup>
-                              </Select.Control>
-                              <Portal>
-                        <Select.Positioner>
-                          <Select.Content>
-                            {tipagem.items.map((tipagem) => (
-                              <Select.Item item={tipagem} key={tipagem.value}>
-                                {tipagem.label}
-                                <Select.ItemIndicator />
-                              </Select.Item>
-                            ))}
-                          </Select.Content>
-                        </Select.Positioner>
-                              </Portal>
-                        </Select.Root>
-                        <Field.Root> {/* Telefone */}
-                          <Field.Label>Telefone para emergências</Field.Label>
-                          <IMaskInput className="mascarados"
-                          mask="(00) 90000 - 0000"
-                          placeholder="(00) 00000 - 0000" />
-                        </Field.Root>
-                      </Stack>
-                    </Stack>
-                    </Steps.Content>
-                    <Steps.Content index={2}> {/* Responsável */}
-                      <Stack gap="2.5">
-      
-                      <Stack gap="8">
-                      <For each={["sm"]}>
-                        {(size) => (
-                          <RadioCard.Root key={size} size={size} defaultValue="next">
-                            <RadioCard.Label>Responsável</RadioCard.Label>
-                            <HStack align="stretch">
-                              {items.map((item) => (
-                                <RadioCard.Item key={item.value} value={item.value}>
-                                  <RadioCard.ItemHiddenInput />
-                                  <RadioCard.ItemControl>
-                                    <RadioCard.ItemText>{item.title}</RadioCard.ItemText>
-                                    <RadioCard.ItemIndicator />
-                                  </RadioCard.ItemControl>
-                                </RadioCard.Item>
-                              ))}
-                            </HStack>
-                          </RadioCard.Root>
-                        )}
-                      </For>
-                      </Stack>
-      
-                            <Stack direction="row">
-                        <Field.Root> {/* Nome responsável*/}
-                          <Field.Label>Nome do responsável </Field.Label>
-                          <Input placeholder="Sua resposta" />
-                        </Field.Root>
-                        <Field.Root> {/*Cpf do responsável*/}
-                          <Field.Label>CPF do responsável.</Field.Label>
-                          <IMaskInput className="mascarados"
-                          mask="000.000.000-00"
-                          placeholder="000.000.000-00"/>
-                        </Field.Root>
-                           </Stack>
-                        </Stack>
-                    </Steps.Content>
-                    <Steps.Content index={3}>
-                    <Stack gap="4">
-                      <Stack direction="row"> {/* CEP e nº casa*/}
-                        <Field.Root flex="1">
-                          <Field.Label>CEP</Field.Label>
-                          <IMaskInput className="mascarados"
-                          onBlur={(e) => handleBlur(e.target.value)}
-                          mask="00000-000"
-                          placeholder="00000-000" />
-                        </Field.Root>
-                        <Field.Root flex="4">
-                          <Field.Label>Rua</Field.Label>
-                          <Input placeholder="Rua"
-                          value = {info.logradouro} />
-                        </Field.Root>
-                        <Field.Root flex="1">
-                        <Field.Label>Nº da casa</Field.Label>
-                          <Input placeholder="Nº" />
-                        </Field.Root>
-                      </Stack>
-                      <Stack direction="row"> {/* Bairro cidade e estado*/}
-                        <Field.Root flex="2">
-                            <Field.Label>Bairro</Field.Label>
-                            <Input placeholder="Sua resposta"
-                            value={info.bairro} />
-                          </Field.Root>
-                          <Field.Root flex="2">
-                            <Field.Label>Cidade</Field.Label>
-                            <Input placeholder="Sua resposta"
-                            value={info.localidade} />
-                          </Field.Root>
-                          <Field.Root flex="1">
-                            <Field.Label>Estado</Field.Label>
-                            <Input placeholder="Sua resposta"
-                            value={info.uf} />
-                          </Field.Root>
-                      </Stack>
-                    </Stack>
-                    </Steps.Content>
-                    <Steps.Content index={4}>
-                    <Stack gap="4">
-                      <Stack direction="row" >
-                        <FileUpload.Root accept={['application/pdf', "image/*"]} flex="1"> {/* laudo */}
-                              <FileUpload.HiddenInput />
-                              <FileUpload.Trigger asChild>
-                        <Button variant="outline" size="sm">
-                          <HiUpload /> Anexar Laudo
-                        </Button>
-                              </FileUpload.Trigger>
-                              <FileUpload.List />
-                            </FileUpload.Root>
-                        <FileUpload.Root accept="image/*"> {/* campo imagem */}
-                              <FileUpload.HiddenInput />
-                              <FileUpload.Trigger asChild>
-                        <Button variant="outline" size="sm">
-                          <LuFileImage /> Foto 3x4
-                        </Button>
-                              </FileUpload.Trigger>
-                              <FileUploadList />
-                            </FileUpload.Root>
-                      </Stack>
-                      <Field.Root> {/* mensagem de aceite */}
-                        <Text fontSize="sm" fontWeight="normal">
-                          <strong>Atenção ao Preenchimento</strong>
-                        </Text>
-                        <Text fontSize="sm" fontWeight="normal">
-                          Todas as informações devem ser preenchidas com atenção e em total conformidade com os documentos oficiais. Ressaltamos que este é um <strong>documento oficial da Prefeitura</strong>, sendo indispensável que os dados estejam de acordo com os originais apresentados.
-                        </Text>
-                        <Text fontSize="sm" fontWeight="normal">
-                          O fornecimento de informações incorretas, falsas ou em desacordo com a realidade poderá ser <strong>prejudicial ao(à) interessado(a)</strong>, ocasionando atrasos, indeferimentos ou outras consequências administrativas. Além disso, o ato de declarar informações falsas em documento público configura <strong>crime de falsidade ideológica</strong>, conforme previsto no <strong>artigo 299 do Código Penal Brasileiro.</strong>
-                        </Text>
-                      <Checkbox.Root>
-                        <Checkbox.HiddenInput />
-                        <Checkbox.Control />
-                        <Checkbox.Label fontSize="sm" fontWeight="normal">Declaro que as informações conferem com meus documentos oficiais.</Checkbox.Label>
-                        </Checkbox.Root>
-                        </Field.Root>
-                    </Stack>
-      
                   </Steps.Content>
-      
-      
-                  <Steps.CompletedContent>
-                    <Link to="/carteirinhaGerada" flex={1} display="block">
-                    <Button variant="solid">Gerar carteirinha</Button>
-                    </Link>
-                  </Steps.CompletedContent>
-      
-      
-              </Stack>
-          <ButtonGroup size="sm" variant="solid" mt="6">
-            <Steps.PrevTrigger asChild>
-                <Button>Anterior</Button>
-            </Steps.PrevTrigger>
-            <Steps.NextTrigger asChild>
-                <Button>Próximo</Button>
-            </Steps.NextTrigger>
-          </ButtonGroup>
-      
-          </Box>
-            </Card.Body>
-      
-          </Steps.Root>
-      
-            </Card.Root>
+                  {/* Step 3 — Documentos */}
+                  <Steps.Content index={3} w="full" minW="0">
+                    <Stack gap="3" w="full" minW="0">
+                      <Text fontSize="sm" color="gray.600">
+                        Anexe os documentos necessários para a solicitação.
+                      </Text>
+                      <Stack direction={{ base: "column", md: "row" }} align="stretch" gap="3">
+                        <Box
+                          flex="1"
+                          minW="0"
+                          borderWidth="1px"
+                          borderRadius="md"
+                          p="3"
+                          data-validation-field="laudo"
+                        >
+                          <Stack gap="2">
+                            <Text fontSize="sm" fontWeight="semibold">Laudo médico</Text>
+                            <Text fontSize="xs" color="gray.600">PDF ou imagem</Text>
+                            <FileUpload.Root
+                              accept={["application/pdf", "image/jpeg", "image/png", "image/webp"]}
+                              w="full"
+                              minW="0"
+                              onFileChange={(details) => {
+                                const arquivoLaudo = details.acceptedFiles[0] || null
+                                const laudoSelecionado = Boolean(arquivoLaudo)
+                                setArquivosSelecionados((atuais) => ({
+                                  ...atuais,
+                                  laudo: arquivoLaudo,
+                                }))
+                                setDocumentosSelecionados((atuais) => ({
+                                  ...atuais,
+                                  laudo: laudoSelecionado,
+                                }))
+                                if (laudoSelecionado) limparErrosValidacao("laudo")
+                              }}
+                            >
+                          <FileUpload.HiddenInput />
+                          <FileUpload.Trigger asChild>
+                            <Button variant="outline" size="sm" w="full">
+                              <HiUpload /> Selecionar laudo
+                            </Button>
+                          </FileUpload.Trigger>
+                          <FileUpload.List />
+                        </FileUpload.Root>
+                            {erroCampo("laudo")}
+                          </Stack>
+                        </Box>
+                        <Box
+                          flex="1"
+                          minW="0"
+                          borderWidth="1px"
+                          borderRadius="md"
+                          p="3"
+                          data-validation-field="foto"
+                        >
+                          <Stack gap="2">
+                            <Text fontSize="sm" fontWeight="semibold">Foto 3x4</Text>
+                            <Text fontSize="xs" color="gray.600">Imagem</Text>
+                            <input
+                              ref={fotoGaleriaInputRef}
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              hidden
+                              onChange={selecionarFotoDoInput}
+                            />
+                            <input
+                              ref={fotoCameraInputRef}
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              capture="user"
+                              hidden
+                              onChange={selecionarFotoDoInput}
+                            />
+                            <Stack direction={{ base: "column", sm: "row" }} gap="2">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                flex="1"
+                                onClick={() => fotoGaleriaInputRef.current?.click()}
+                              >
+                                <LuFileImage /> Escolher da galeria
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                flex="1"
+                                onClick={() => fotoCameraInputRef.current?.click()}
+                              >
+                                <LuCamera /> Tirar foto
+                              </Button>
+                            </Stack>
+                            {arquivosSelecionados.foto && (
+                              <Flex alignItems="center" justifyContent="space-between" gap="2">
+                                <Text fontSize="xs" flex="1" overflowWrap="anywhere">
+                                  {arquivosSelecionados.foto.name}
+                                </Text>
+                                <Button size="xs" variant="ghost" onClick={limparFotoSelecionada}>
+                                  Remover
+                                </Button>
+                              </Flex>
+                            )}
+                            {erroCampo("foto")}
+                          </Stack>
+                        </Box>
+                      </Stack>
+                      <Box bg="gray.50" borderRadius="md" p="3">
+                        <Stack gap="2">
+                          <Text fontSize="sm" fontWeight="semibold">
+                            Atenção ao preenchimento
+                          </Text>
+                          <Text fontSize="xs">
+                          Todas as informações devem ser preenchidas com atenção e em total
+                          conformidade com os documentos oficiais. Ressaltamos que este é um{" "}
+                          <strong>documento oficial da Prefeitura</strong>, sendo indispensável
+                          que os dados estejam de acordo com os originais apresentados.
+                          </Text>
+                          <Text fontSize="xs">
+                          O fornecimento de informações incorretas, falsas ou em desacordo com
+                          a realidade poderá ser{" "}
+                          <strong>prejudicial ao(à) interessado(a)</strong>, ocasionando
+                          atrasos, indeferimentos ou outras consequências administrativas. Além
+                          disso, o ato de declarar informações falsas em documento público
+                          configura <strong>crime de falsidade ideológica</strong>, conforme
+                          previsto no{" "}
+                          <strong>artigo 299 do Código Penal Brasileiro.</strong>
+                          </Text>
+                          <Checkbox.Root
+                            data-validation-field="declaracao"
+                            className={errosValidacao.declaracao ? "checkbox-obrigatoria-pendente" : undefined}
+                            checked={declaracao}
+                            onCheckedChange={(details) => {
+                              const confirmada = details.checked === true
+                              setDeclaracao(confirmada)
+                              if (confirmada) limparErrosValidacao("declaracao")
+                            }}
+                          >
+                            <Checkbox.HiddenInput />
+                            <Checkbox.Control />
+                            <Checkbox.Label fontSize="xs" fontWeight="normal">
+                              Declaro que as informações conferem com meus documentos oficiais.
+                            </Checkbox.Label>
+                          </Checkbox.Root>
+                          {erroCampo("declaracao")}
+                        </Stack>
+                      </Box>
+                    </Stack>
+                  </Steps.Content>
+                  {/* Step 4 — Conferência */}
+                  <Steps.Content index={4} w="full" minW="0">
+                    <Stack gap="4" w="full" minW="0">
+                      <Box borderWidth="1px" borderColor="orange.300" bg="orange.50" borderRadius="md" p="3" role="alert">
+                        <Text fontSize="sm" fontWeight="semibold" color="orange.900">
+                          Confira com atenção todos os dados abaixo e a prévia da
+                          carteirinha (frente e verso) antes de gerar. Se algo estiver
+                          errado, use “Corrigir” na seção correspondente.
+                        </Text>
+                      </Box>
+                      {[
+                        {
+                          titulo: "Identificação",
+                          etapa: 0,
+                          linhas: [
+                            ["Nome completo", formData.nome],
+                            ["CPF", formData.cpf],
+                            ["Filiação", [formData.filiacaoPai && `Pai: ${formData.filiacaoPai}`, formData.filiacaoMae && `Mãe: ${formData.filiacaoMae}`].filter(Boolean).join("; ")],
+                            ["Data de nascimento", formatarDataResumo(formData.nascimento)],
+                            ["Naturalidade", [formData.naturalidadeCidade, formData.naturalidadeUf].filter(Boolean).join(" - ")],
+                            ["Tipo sanguíneo", formData.tipoSanguineo],
+                          ],
+                        },
+                        {
+                          titulo: "Responsável",
+                          etapa: 1,
+                          linhas: [
+                            ["Responsável", formData.responsavelTipo === "Outro" ? formData.responsavelOutro : formData.responsavelTipo],
+                            ["Nome do responsável", formData.responsavelNome],
+                            ["CPF do responsável", formData.responsavelCpf],
+                            ["WhatsApp de contato", formData.whatsappContato],
+                            ["Telefone para emergências", formData.telefoneEmergencia],
+                          ],
+                        },
+                        {
+                          titulo: "Endereço e retirada",
+                          etapa: 2,
+                          linhas: [
+                            ["Endereço", [
+                              formData.rua && `${formData.rua}${formData.semNumero ? ", S/N" : formData.numero ? `, ${formData.numero}` : ""}`,
+                              formData.complemento,
+                              formData.bairro,
+                              [formData.cidade, formData.estado].filter(Boolean).join(" - "),
+                              formData.cep,
+                            ].filter(Boolean).join(", ")],
+                            ["Polo de retirada", POLOS_RETIRADA.find((polo) => polo.value === formData.poloRetirada)?.label || ""],
+                          ],
+                        },
+                        {
+                          titulo: "Anexos e declaração",
+                          etapa: 3,
+                          linhas: [
+                            ["Laudo médico", arquivosSelecionados.laudo?.name || "Não selecionado"],
+                            ["Foto 3x4", arquivosSelecionados.foto?.name || "Não selecionada"],
+                            ["Declaração de veracidade", declaracao ? "Confirmada" : "Não confirmada"],
+                          ],
+                        },
+                      ].map((secao) => (
+                        <Box key={secao.titulo} borderWidth="1px" borderRadius="md" p="3">
+                          <Flex justifyContent="space-between" alignItems="center" gap="3" mb="2">
+                            <Text fontWeight="semibold">{secao.titulo}</Text>
+                            <Button
+                              size="xs"
+                              variant="outline"
+                              onClick={() => {
+                                setErrosValidacao({})
+                                setActiveStep(secao.etapa)
+                              }}
+                            >
+                              Corrigir
+                            </Button>
+                          </Flex>
+                          <Stack gap="1">
+                            {secao.linhas.map(([rotulo, valor]) => (
+                              <Text key={rotulo} fontSize="sm" overflowWrap="anywhere">
+                                <strong>{rotulo}:</strong> {valor || "Não informado"}
+                              </Text>
+                            ))}
+                          </Stack>
+                        </Box>
+                      ))}
+                      <Stack w="full" minW="0" align="center" gap="3">
+                        <Button
+                          onClick={gerarSolicitacao}
+                          w={{ base: "full", sm: "auto" }}
+                          maxW="full"
+                          h="auto"
+                          py={{ base: "3", sm: "5" }}
+                          fontSize={{ base: "md", sm: "2xl", lg: "3xl" }}
+                          whiteSpace="normal"
+                          textAlign="center"
+                          colorPalette="blue"
+                          variant="outline"
+                          loading={enviandoSolicitacao}
+                          disabled={enviandoSolicitacao}
+                        >
+                          <FaIdCard />{enviandoSolicitacao ? "Enviando solicitação..." : "Gerar carteirinha"}
+                        </Button>
+                        {erroEnvio && (
+                          <Text color="red.600" fontSize="sm" role="alert" textAlign="center">
+                            {erroEnvio}
+                          </Text>
+                        )}
+                      </Stack>
+                    </Stack>
+                  </Steps.Content>
+                </Stack>
+                </Box>
+                <Flex
+                  w="full"
+                  mt="6"
+                  justifyContent="space-between"
+                  alignItems="center"
+                  gap="3"
+                >
+                  <Button
+                    w={{ base: "120px", sm: "150px" }}
+                    size="sm"
+                    variant="outline"
+                    disabled={activeStep === 0}
+                    onClick={voltarEtapa}
+                  >
+                    Anterior
+                  </Button>
+                  {activeStep < steps.length - 1 && (
+                    <Button
+                      w={{ base: "120px", sm: "150px" }}
+                      size="sm"
+                      colorPalette="blue"
+                      onClick={avancarEtapa}
+                    >
+                      {activeStep === steps.length - 2 ? "Conferir dados" : "Próximo"}
+                    </Button>
+                  )}
+                </Flex>
+              </Box>
+              <Box w={{ base: "full", lg: "280px" }} flexShrink="0" minW="0">
+              <CarteirinhaPreview
+                tipo={tipoCarteirinha}
+                frenteSrc={imagemFrente}
+                versoSrc={imagemVerso}
+                dados={formData}
+                fotoSrc={fotoPreviewUrl}
+                ajusteFoto={ajusteFoto}
+                onAjusteFotoChange={(alteracoes) => setAjusteFoto((atual) => ({
+                  ...atual,
+                  ...alteracoes,
+                }))}
+              />
+              </Box>
+              </Flex>
+            </Card.Body>            
+          </Steps.Root>          
+        </Card.Root>        
       </Stack>
       
-        <Card.Root maxW="sm" maxH="sm">
-          <Stack direction="row">
-            {carteirinhaF && carteirinhaF}
-            {carteirinhaV && carteirinhaV}
-          </Stack>
-      
-        </Card.Root>
-      </Stack>
-    
-  
-  )
+    </Flex>
+</>
+ )  
 }
 
 export default FormularioBase
