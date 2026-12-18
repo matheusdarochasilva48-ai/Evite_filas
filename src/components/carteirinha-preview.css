@@ -123,10 +123,11 @@
 
 .carteirinha-preview-field {
   position: absolute;
-  color: #111;
+  /* Valor preenchido em cinza-azulado e peso menor que o título preto da arte. */
+  color: #3f4a5a;
   font-family: Arial, sans-serif;
   font-size: clamp(5px, 3cqw, 8px);
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.15;
   overflow: hidden;
   overflow-wrap: anywhere;
@@ -134,7 +135,7 @@
 
 .carteirinha-preview-name {
   color: #fff;
-  font-size: clamp(7px, 4cqw, 10px);
+  font-size: clamp(8px, 4.7cqw, 12px);
   font-weight: 800;
   letter-spacing: 0.01em;
   text-transform: uppercase;
@@ -253,8 +254,8 @@
   }
 
   .carteirinha-preview-field {
-    color: #000 !important;
-    font-weight: 800 !important;
+    color: #3f4a5a !important;
+    font-weight: 600 !important;
     letter-spacing: 0.01em;
     text-rendering: geometricPrecision;
     -webkit-font-smoothing: antialiased;

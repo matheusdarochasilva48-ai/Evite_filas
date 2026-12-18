@@ -205,29 +205,29 @@ function CarteirinhaPreview({
   const localEData = `${localNascimento} • ${formatarDataNascimento(dados.nascimento)}`
   const camposFrente = tipo === "ciptea"
     ? [
-        { nome: "usuario", valor: (dados.nome || "Nome do usuário").toLocaleUpperCase("pt-BR"), classe: "carteirinha-preview-name", posicao: { left: "10%", top: "49%", width: "80%", textAlign: "center" } },
-        { nome: "cid", valor: "F84", posicao: { left: "7%", top: "59.1%", width: "21%" } },
-        { nome: "sangue", valor: dados.tipoSanguineo || "Fator RH", posicao: { left: "34%", top: "59.1%", width: "17%" } },
-        { nome: "cpf", valor: dados.cpf || "CPF", posicao: { left: "54.5%", top: "59.1%", width: "39%" } },
-        { nome: "nascimento", valor: localEData, posicao: { left: "7%", top: "68.2%", width: "86%" } },
+        { nome: "usuario", valor: (dados.nome || "Nome do usuário").toLocaleUpperCase("pt-BR"), classe: "carteirinha-preview-name", posicao: { left: "5%", top: "48.7%", width: "90%", textAlign: "center" } },
+        { nome: "cid", valor: "F84", posicao: { left: "7.3%", top: "59.3%", width: "20.5%" } },
+        { nome: "sangue", valor: dados.tipoSanguineo || "Fator RH", posicao: { left: "34.2%", top: "59.3%", width: "16.5%" } },
+        { nome: "cpf", valor: dados.cpf || "CPF", posicao: { left: "55.2%", top: "59.3%", width: "37.5%" } },
+        { nome: "nascimento", valor: localEData, posicao: { left: "7.3%", top: "68.4%", width: "85.5%" } },
       ]
     : [
-        { nome: "usuario", valor: (dados.nome || "Nome do usuário").toLocaleUpperCase("pt-BR"), classe: "carteirinha-preview-name", posicao: { left: "10%", top: "49%", width: "80%", textAlign: "center" } },
-        { nome: "cid", valor: dados.cidsAprovados || "A validar", posicao: { left: "7%", top: "60.5%", width: "31%" } },
-        { nome: "condicao", valor: dados.condicaoAprovada || "Após análise do laudo", posicao: { left: "47%", top: "60.5%", width: "45%" } },
-        { nome: "nascimento", valor: localEData, posicao: { left: "7%", top: "68.2%", width: "63%" } },
-        { nome: "sangue", valor: dados.tipoSanguineo || "Fator RH", posicao: { left: "75%", top: "68.2%", width: "17%" } },
-        { nome: "cpf", valor: dados.cpf || "CPF", posicao: { left: "7%", top: "76.3%", width: "34%" } },
+        { nome: "usuario", valor: (dados.nome || "Nome do usuário").toLocaleUpperCase("pt-BR"), classe: "carteirinha-preview-name", posicao: { left: "5%", top: "48.7%", width: "90%", textAlign: "center" } },
+        { nome: "cid", valor: dados.cidsAprovados || "A validar", posicao: { left: "7.3%", top: "60.7%", width: "33%" } },
+        { nome: "condicao", valor: dados.condicaoAprovada || "Após análise do laudo", posicao: { left: "47.4%", top: "60.7%", width: "44.5%" } },
+        { nome: "nascimento", valor: localEData, posicao: { left: "7.3%", top: "68.4%", width: "62.5%" } },
+        { nome: "sangue", valor: dados.tipoSanguineo || "Fator RH", posicao: { left: "75.2%", top: "68.4%", width: "16.5%" } },
+        { nome: "cpf", valor: dados.cpf || "CPF", posicao: { left: "7.3%", top: "76.5%", width: "33.5%" } },
         // Validade opcional: só aparece quando a equipe incluiu na análise.
         ...(formatarValidade(dados.validadeCarteirinha)
-          ? [{ nome: "validade", valor: formatarValidade(dados.validadeCarteirinha), posicao: { left: "47%", top: "76.3%", width: "45%" } }]
+          ? [{ nome: "validade", valor: formatarValidade(dados.validadeCarteirinha), posicao: { left: "47.4%", top: "76.5%", width: "44.5%" } }]
           : []),
       ]
 
   const camposVerso = [
-    { nome: "responsavel", valor: dados.responsavelNome || "Nome completo", posicao: { left: "8%", top: "20.8%", width: "84%" } },
-    { nome: "endereco", valor: montarEndereco(dados), classe: "carteirinha-preview-address", posicao: { left: "8%", top: "29.8%", width: "84%", height: "12%" } },
-    { nome: "cpf", valor: dados.responsavelCpf || "CPF do responsável", posicao: { left: "7%", top: "43%", width: "38%" } },
+    { nome: "responsavel", valor: dados.responsavelNome || "Nome completo", posicao: { left: "7.3%", top: "21%", width: "85.5%" } },
+    { nome: "endereco", valor: montarEndereco(dados), classe: "carteirinha-preview-address", posicao: { left: "7.3%", top: "30%", width: "85.5%", height: "12%" } },
+    { nome: "cpf", valor: dados.responsavelCpf || "CPF do responsável", posicao: { left: "7.3%", top: "43.2%", width: "56%" } },
     { nome: "telefone", valor: dados.telefoneEmergencia || "Telefone para emergências", classe: "carteirinha-preview-phone", posicao: { left: "10%", top: "82.4%", width: "80%", textAlign: "center" } },
   ]
 
