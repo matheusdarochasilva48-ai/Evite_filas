@@ -48,6 +48,7 @@ const formularioVazio = {
   cpf: "",
   filiacaoPai: "",
   filiacaoMae: "",
+  filiacoes: [{ vinculo: "", nome: "" }],
   nascimento: "",
   naturalidadeUf: "",
   naturalidadeCidade: "",
@@ -89,6 +90,21 @@ function lerRascunho(tipo) {
     }
     const formData = { ...formularioVazio }
     Object.keys(formularioVazio).forEach((campo) => {
+      if (campo === "filiacoes") {
+        if (Array.isArray(rascunho.formData.filiacoes)) {
+          formData.filiacoes = rascunho.formData.filiacoes
+            .filter((f) => f && typeof f === "object")
+            .slice(0, 3)
+            .map((f) => ({ vinculo: String(f.vinculo || ""), nome: String(f.nome || "") }))
+          if (!formData.filiacoes.length) formData.filiacoes = [{ vinculo: "", nome: "" }]
+        } else if (rascunho.formData.filiacaoPai || rascunho.formData.filiacaoMae) {
+          formData.filiacoes = [
+            rascunho.formData.filiacaoMae && { vinculo: "Mãe", nome: rascunho.formData.filiacaoMae },
+            rascunho.formData.filiacaoPai && { vinculo: "Pai", nome: rascunho.formData.filiacaoPai },
+          ].filter(Boolean)
+        }
+        return
+      }
       if (typeof rascunho.formData[campo] === typeof formularioVazio[campo]) {
         formData[campo] = rascunho.formData[campo]
       }
@@ -126,7 +142,7 @@ function formatarDataResumo(valor) {
 const nomesCamposObrigatorios = {
   nome: "Nome completo do usuário",
   cpf: "CPF",
-  filiacao: "Nome do pai ou da mãe",
+  filiacao: "Filiação",
   nascimento: "Data de nascimento",
   tipoSanguineo: "Tipo sanguíneo",
   responsavelTipo: "Tipo de responsável",
@@ -146,6 +162,53 @@ const nomesCamposObrigatorios = {
   declaracao: "Declaração de veracidade",
 }
 
+function normalizarBusca(valor) {
+  return String(valor || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+}
+
+function CampoDigitavel({ rotulo, placeholder, valor, opcoes, onSelecionar, disabled, ajuda }) {
+  const [texto, setTexto] = useState("")
+  const [aberto, setAberto] = useState(false)
+  const exibicao = aberto ? texto : valor
+  const filtradas = opcoes.filter((opcao) =>
+    normalizarBusca(opcao.rotulo).includes(normalizarBusca(texto)),
+  ).slice(0, 30)
+  return (
+    <Field.Root flex="1" minW="0">
+      <Field.Label>{rotulo}</Field.Label>
+      <Box position="relative" w="full">
+        <Input
+          value={exibicao}
+          placeholder={placeholder}
+          disabled={disabled}
+          autoComplete="off"
+          onFocus={() => { setTexto(""); setAberto(true) }}
+          onBlur={() => setTimeout(() => setAberto(false), 150)}
+          onChange={(event) => { setTexto(event.target.value); setAberto(true) }}
+        />
+        {aberto && !disabled && (
+          <Box position="absolute" zIndex="20" top="100%" left="0" right="0" mt="1"
+            bg="white" borderWidth="1px" borderRadius="md" boxShadow="md"
+            maxH="220px" overflowY="auto">
+            {filtradas.length === 0 && (
+              <Text fontSize="sm" p="3" color="gray.600">Nenhum local encontrado. Continue digitando.</Text>
+            )}
+            {filtradas.map((opcao) => (
+              <Button key={opcao.valor} variant="ghost" w="full" justifyContent="flex-start"
+                borderRadius="0" fontWeight="normal" whiteSpace="normal" textAlign="left" h="auto" py="2"
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => { onSelecionar(opcao); setAberto(false); setTexto("") }}>
+                {opcao.rotulo}
+              </Button>
+            ))}
+          </Box>
+        )}
+      </Box>
+      {ajuda && <Text color="gray.600" fontSize="xs">{ajuda}</Text>}
+    </Field.Root>
+  )
+}
+
 function FormularioBase({
   camposExtras,
   banner,
@@ -157,6 +220,8 @@ function FormularioBase({
   const [rascunhoInicial] = useState(() => lerRascunho(tipoCarteirinha))
   const [rascunhoRestaurado, setRascunhoRestaurado] = useState(Boolean(rascunhoInicial))
   const [secaoAberta, setSecaoAberta] = useState("")
+  const [conferenciaDadosAbertos, setConferenciaDadosAbertos] = useState(false)
+  const [responsavelNomeManual, setResponsavelNomeManual] = useState(false)
   const [activeStep, setActiveStep] = useState(rascunhoInicial?.activeStep || 0)
   const [errosValidacao, setErrosValidacao] = useState({})
   const [campoParaFocar, setCampoParaFocar] = useState("")
@@ -265,19 +330,41 @@ function FormularioBase({
     })
   }
 
-  const atualizarCampo = (campo, valor) => {
-    setFormData((dadosAtuais) => ({ ...dadosAtuais, [campo]: valor }))
-    if (campo === "filiacaoPai" || campo === "filiacaoMae") {
-      const nomePai = campo === "filiacaoPai" ? valor : formData.filiacaoPai
-      const nomeMae = campo === "filiacaoMae" ? valor : formData.filiacaoMae
-      if (nomePai.trim() || nomeMae.trim()) limparErrosValidacao("filiacao")
-      return
-    }
+  const nomeFiliacaoPorVinculo = (filiacoes, vinculo) =>
+    filiacoes.find((f) => f.vinculo === vinculo && f.nome.trim())?.nome || ""
 
-    if (campo === "responsavelTipo" && valor !== "Outro") {
-      limparErrosValidacao(campo, "responsavelOutro")
+  const atualizarFiliacoes = (novasFiliacoes) => {
+    setFormData((dadosAtuais) => {
+      const proximo = {
+        ...dadosAtuais,
+        filiacoes: novasFiliacoes,
+        filiacaoPai: nomeFiliacaoPorVinculo(novasFiliacoes, "Pai"),
+        filiacaoMae: nomeFiliacaoPorVinculo(novasFiliacoes, "Mãe"),
+      }
+      if ((proximo.responsavelTipo === "Pai" || proximo.responsavelTipo === "Mãe") && !responsavelNomeManual) {
+        proximo.responsavelNome = nomeFiliacaoPorVinculo(novasFiliacoes, proximo.responsavelTipo)
+      }
+      return proximo
+    })
+    if (novasFiliacoes.some((f) => f.nome.trim())) limparErrosValidacao("filiacao")
+  }
+
+  const atualizarCampo = (campo, valor) => {
+    if (campo === "responsavelTipo") {
+      setResponsavelNomeManual(false)
+      setFormData((dadosAtuais) => ({
+        ...dadosAtuais,
+        responsavelTipo: valor,
+        responsavelNome: valor === "Pai" || valor === "Mãe"
+          ? nomeFiliacaoPorVinculo(dadosAtuais.filiacoes, valor) || dadosAtuais.responsavelNome
+          : dadosAtuais.responsavelNome,
+      }))
+      if (valor !== "Outro") limparErrosValidacao(campo, "responsavelOutro")
+      else limparErrosValidacao(campo)
       return
     }
+    if (campo === "responsavelNome") setResponsavelNomeManual(true)
+    setFormData((dadosAtuais) => ({ ...dadosAtuais, [campo]: valor }))
     limparErrosValidacao(campo)
   }
 
@@ -330,8 +417,8 @@ function FormularioBase({
     if (!normalizarCpf(formData.cpf)) {
       adicionarProblema("cpf", 0, "Informe um CPF válido do titular.")
     }
-    if (!formData.filiacaoPai.trim() && !formData.filiacaoMae.trim()) {
-      adicionarProblema("filiacao", 0, "Informe o nome do pai ou da mãe.")
+    if (!formData.filiacoes.some((f) => f.nome.trim())) {
+      adicionarProblema("filiacao", 0, "Informe ao menos um nome de filiação.")
     }
     if (!formData.nascimento) {
       adicionarProblema("nascimento", 0, "Informe a data de nascimento.")
@@ -535,8 +622,7 @@ function FormularioBase({
       .catch(() => setCities([]))
   }, [selectedUf])
 
-  function handleSelectedUf(event) {
-    const uf = event.target.value
+  function handleSelectedUf(uf) {
     setSelectedUf(uf)
     setFormData((dadosAtuais) => ({
       ...dadosAtuais,
@@ -824,28 +910,46 @@ function FormularioBase({
                         </Field.Root>
                       </Stack>
 
-                      <Stack
-                        direction={{ base: "column", md: "row" }}
-                        gap="4"
-                        w="full"
-                        data-validation-field="filiacao"
-                      >
-                        <Field.Root flex="1" minW="0">
-                          <Field.Label>Nome do pai (opcional)</Field.Label>
-                          <Input
-                            value={formData.filiacaoPai}
-                            onChange={(event) => atualizarCampo("filiacaoPai", event.target.value)}
-                            placeholder="Nome completo"
-                          />
-                        </Field.Root>
-                        <Field.Root flex="1" minW="0">
-                          <Field.Label>Nome da mãe (opcional)</Field.Label>
-                          <Input
-                            value={formData.filiacaoMae}
-                            onChange={(event) => atualizarCampo("filiacaoMae", event.target.value)}
-                            placeholder="Nome completo"
-                          />
-                        </Field.Root>
+                      <Stack gap="3" w="full" data-validation-field="filiacao">
+                        {formData.filiacoes.map((filiacao, indice) => (
+                          <Stack key={indice} direction={{ base: "column", sm: "row" }} gap="3" w="full" alignItems={{ base: "stretch", sm: "flex-end" }}>
+                            <Field.Root w={{ base: "full", sm: "180px" }} flexShrink="0">
+                              <Field.Label>{indice === 0 ? "Filiação" : `Filiação ${indice + 1}`}</Field.Label>
+                              <NativeSelect.Root>
+                                <NativeSelect.Field
+                                  value={filiacao.vinculo}
+                                  onChange={(event) => atualizarFiliacoes(formData.filiacoes.map((f, i) => i === indice ? { ...f, vinculo: event.target.value } : f))}
+                                >
+                                  <option value="">Pai, mãe ou outro</option>
+                                  <option value="Pai">Pai</option>
+                                  <option value="Mãe">Mãe</option>
+                                  <option value="Outro">Outro</option>
+                                </NativeSelect.Field>
+                                <NativeSelect.Indicator />
+                              </NativeSelect.Root>
+                            </Field.Root>
+                            <Field.Root flex="1" minW="0">
+                              <Field.Label>Nome completo</Field.Label>
+                              <Input
+                                value={filiacao.nome}
+                                onChange={(event) => atualizarFiliacoes(formData.filiacoes.map((f, i) => i === indice ? { ...f, nome: event.target.value } : f))}
+                                placeholder="Nome completo"
+                              />
+                            </Field.Root>
+                            {formData.filiacoes.length > 1 && (
+                              <Button size="sm" variant="ghost" colorPalette="red"
+                                onClick={() => atualizarFiliacoes(formData.filiacoes.filter((_, i) => i !== indice))}>
+                                Remover
+                              </Button>
+                            )}
+                          </Stack>
+                        ))}
+                        {formData.filiacoes.length < 3 && (
+                          <Button size="sm" variant="outline" alignSelf="flex-start"
+                            onClick={() => atualizarFiliacoes([...formData.filiacoes, { vinculo: "", nome: "" }])}>
+                            + Incluir outra filiação
+                          </Button>
+                        )}
                         <Field.Root flex="1" minW="0" data-validation-field="nascimento" invalid={Boolean(errosValidacao.nascimento)}>
                           <Field.Label>Data de nascimento</Field.Label>
                           <Input
@@ -862,51 +966,28 @@ function FormularioBase({
                         </Field.Root>
                       </Stack>
                       <Text fontSize="xs" color="gray.600">
-                        Informe ao menos um nome de filiação; o outro pode ficar em branco.
+                        Informe ao menos um nome de filiação. Use o + para incluir outra (até 3).
                       </Text>
                       {erroCampo("filiacao")}
 
                       <Stack direction={{ base: "column", md: "row" }} gap="4" w="full">
-                        <Field.Root flex="1" minW="0">
-                          <Field.Label>Estado de nascimento</Field.Label>
-                          <NativeSelect.Root>
-                            <NativeSelect.Field
-                              name="uf"
-                              id="uf"
-                              value={selectedUf}
-                              onChange={handleSelectedUf}
-                            >
-                              <option value="">Selecione o estado</option>
-                              {ufs.map((uf) => (
-                                <option key={uf.id} value={uf.sigla}>{uf.nome}</option>
-                              ))}
-                            </NativeSelect.Field>
-                            <NativeSelect.Indicator />
-                          </NativeSelect.Root>
-                        </Field.Root>
-                        <Field.Root flex="1" minW="0">
-                          <Field.Label>Cidade de nascimento</Field.Label>
-                          <NativeSelect.Root>
-                            <NativeSelect.Field
-                              name="cities"
-                              id="cities"
-                              value={formData.naturalidadeCidade}
-                              onChange={(event) => atualizarCampo("naturalidadeCidade", event.target.value)}
-                            >
-                              <option value="">Selecione a cidade</option>
-                              {formData.naturalidadeCidade &&
-                                !cities.some((city) => city.nome === formData.naturalidadeCidade) && (
-                                  <option value={formData.naturalidadeCidade}>
-                                    {formData.naturalidadeCidade}
-                                  </option>
-                                )}
-                              {cities.map((city) => (
-                                <option key={city.id} value={city.nome}>{city.nome}</option>
-                              ))}
-                            </NativeSelect.Field>
-                            <NativeSelect.Indicator />
-                          </NativeSelect.Root>
-                        </Field.Root>
+                        <CampoDigitavel
+                          rotulo="Estado de nascimento"
+                          placeholder="Digite para buscar o estado"
+                          valor={ufs.find((uf) => uf.sigla === selectedUf)?.nome || ""}
+                          opcoes={ufs.map((uf) => ({ valor: uf.sigla, rotulo: `${uf.nome} (${uf.sigla})` }))}
+                          onSelecionar={(opcao) => handleSelectedUf(opcao.valor)}
+                          ajuda="Digite as letras e toque no estado."
+                        />
+                        <CampoDigitavel
+                          rotulo="Cidade de nascimento"
+                          placeholder={selectedUf ? "Digite para buscar a cidade" : "Escolha o estado primeiro"}
+                          valor={formData.naturalidadeCidade}
+                          opcoes={cities.map((city) => ({ valor: city.nome, rotulo: city.nome }))}
+                          onSelecionar={(opcao) => atualizarCampo("naturalidadeCidade", opcao.valor)}
+                          disabled={!selectedUf}
+                          ajuda="Digite as letras e toque na cidade."
+                        />
                         <Field.Root
                           flex="1"
                           minW="0"
@@ -1015,6 +1096,11 @@ function FormularioBase({
                             placeholder="Sua resposta"
                             required
                           />
+                          {(formData.responsavelTipo === "Pai" || formData.responsavelTipo === "Mãe") && (
+                            <Text color="gray.600" fontSize="xs">
+                              Preenchido automaticamente pela filiação. Você pode corrigir se precisar.
+                            </Text>
+                          )}
                           {erroCampo("responsavelNome")}
                         </Field.Root>
                         <Field.Root
@@ -1470,13 +1556,46 @@ function FormularioBase({
                   {/* Step 4 — Conferência */}
                   <Steps.Content index={4} w="full" minW="0">
                     <Stack gap="4" w="full" minW="0">
+                      {!conferenciaDadosAbertos ? (
+                        <Stack gap="3" w="full" minW="0">
+                          <Text fontSize="sm" fontWeight="semibold" textAlign="center">
+                            Confira sua carteirinha (frente e verso). Está tudo certo?
+                          </Text>
+                          <Box w="full" maxW="420px" mx="auto" minW="0">
+                            <CarteirinhaPreview
+                              tipo={tipoCarteirinha}
+                              frenteSrc={imagemFrente}
+                              versoSrc={imagemVerso}
+                              dados={formData}
+                              fotoSrc={fotoPreviewUrl}
+                              ajusteFoto={ajusteFoto}
+                              onAjusteFotoChange={(alteracoes) => setAjusteFoto((atual) => ({ ...atual, ...alteracoes }))}
+                            />
+                          </Box>
+                          <Stack direction="row" gap="3" w="full">
+                            <Button flex="1" variant="outline" onClick={() => setConferenciaDadosAbertos(true)}>
+                              Corrigir
+                            </Button>
+                            <Button flex="1" colorPalette="blue" onClick={gerarSolicitacao}
+                              loading={enviandoSolicitacao} disabled={enviandoSolicitacao}>
+                              <FaIdCard />{enviandoSolicitacao ? "Enviando..." : "Gerar"}
+                            </Button>
+                          </Stack>
+                          {erroEnvio && (
+                            <Text color="red.600" fontSize="sm" role="alert" textAlign="center">{erroEnvio}</Text>
+                          )}
+                        </Stack>
+                      ) : (
+                      <>
                       <Box borderWidth="1px" borderColor="orange.300" bg="orange.50" borderRadius="md" p="3" role="alert">
                         <Text fontSize="sm" fontWeight="semibold" color="orange.900">
-                          Confira com atenção todos os dados abaixo e a prévia da
-                          carteirinha (frente e verso) antes de gerar. Se algo estiver
-                          errado, use “Corrigir” na seção correspondente.
+                          Confira os dados e use “Corrigir” na seção correspondente.
+                          Depois volte para a carteirinha para gerar.
                         </Text>
                       </Box>
+                      <Button variant="outline" alignSelf="flex-start" onClick={() => setConferenciaDadosAbertos(false)}>
+                        Voltar para a carteirinha
+                      </Button>
                       {[
                         {
                           titulo: "Identificação",
@@ -1484,7 +1603,7 @@ function FormularioBase({
                           linhas: [
                             ["Nome completo", formData.nome],
                             ["CPF", formData.cpf],
-                            ["Filiação", [formData.filiacaoPai && `Pai: ${formData.filiacaoPai}`, formData.filiacaoMae && `Mãe: ${formData.filiacaoMae}`].filter(Boolean).join("; ")],
+                            ["Filiação", formData.filiacoes.filter((f) => f.nome.trim()).map((f) => f.vinculo ? `${f.vinculo}: ${f.nome}` : f.nome).join("; ")],
                             ["Data de nascimento", formatarDataResumo(formData.nascimento)],
                             ["Naturalidade", [formData.naturalidadeCidade, formData.naturalidadeUf].filter(Boolean).join(" - ")],
                             ["Tipo sanguíneo", formData.tipoSanguineo],
@@ -1571,6 +1690,8 @@ function FormularioBase({
                           </Text>
                         )}
                       </Stack>
+                      </>
+                      )}
                     </Stack>
                   </Steps.Content>
                 </Stack>
@@ -1603,7 +1724,7 @@ function FormularioBase({
                   )}
                 </Flex>
               </Box>
-              <Box w={{ base: "full", lg: "280px" }} flexShrink="0" minW="0">
+              <Box w={{ base: "full", lg: "280px" }} flexShrink="0" minW="0" display={activeStep === steps.length - 1 ? "none" : "block"}>
               <CarteirinhaPreview
                 tipo={tipoCarteirinha}
                 frenteSrc={imagemFrente}

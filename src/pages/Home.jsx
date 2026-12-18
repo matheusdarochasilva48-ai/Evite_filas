@@ -1,4 +1,3 @@
-import {Link} from "react-router-dom"
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { Badge, Box, Button, Card, Dialog, Flex, HStack, Image, Portal, Stack, Text } from "@chakra-ui/react"
@@ -37,10 +36,7 @@ function Home() {
           wrap="wrap"
           direction={{ base: "column", md: "row" }}
         >
-          <Link
-            to="/FormGirassol"
-            style={{ flex: "1 1 320px", width: "100%", minWidth: 0, maxWidth: "560px", textDecoration: "none" }}
-          >
+          <Box flex="1 1 320px" w="full" minW="0" maxW="560px">
             <Card.Root width="full" minH="md">
               <Box
                 h={{ base: "auto", md: "48" }}
@@ -66,18 +62,15 @@ function Home() {
                   <Badge>Deficiência Invisível</Badge>
                 </HStack>
               </Card.Body>
+              <Card.Footer>
+                <Button w="full" size="lg" colorPalette="green" fontWeight="bold" onClick={() => navigate("/FormGirassol")}>
+                  Solicitar Carteirinha Girassol
+                </Button>
+              </Card.Footer>
             </Card.Root>
-          </Link>
+          </Box>
 
-          <Link
-            to="/FormCiptea"
-            style={{ flex: "1 1 320px", width: "100%", minWidth: 0, maxWidth: "560px", textDecoration: "none" }}
-            aria-haspopup="dialog"
-            onClick={(event) => {
-              event.preventDefault()
-              setDialogCipteaAberto(true)
-            }}
-          >
+          <Box flex="1 1 320px" w="full" minW="0" maxW="560px">
             <Card.Root width="full" minH="md">
               <Box
                 h={{ base: "auto", md: "48" }}
@@ -111,8 +104,13 @@ function Home() {
                   </Text>
                 </Box>
               </Card.Body>
+              <Card.Footer>
+                <Button w="full" size="lg" colorPalette="blue" fontWeight="bold" aria-haspopup="dialog" onClick={() => setDialogCipteaAberto(true)}>
+                  Solicitar CIPTEA
+                </Button>
+              </Card.Footer>
             </Card.Root>
-          </Link>
+          </Box>
         </Flex>
       </Flex>
 
