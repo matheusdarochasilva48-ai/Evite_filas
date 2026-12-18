@@ -929,9 +929,9 @@ function FormularioBase({
                   {/* Step 0 — Identificação */}
                   <Steps.Content index={0}>
                     <Stack gap="4" w="full" minW="0">
-                      <Stack direction={{ base: "column", md: "row" }} gap="4" w="full">
-                        <Field.Root flex="2" minW="0" data-validation-field="nome" invalid={Boolean(errosValidacao.nome)}>
-                          <Field.Label>Nome completo do usuário</Field.Label>
+                      <Stack direction="row" gap="3" w="full" alignItems="flex-start">
+                        <Field.Root flex="1.6" minW="0" data-validation-field="nome" invalid={Boolean(errosValidacao.nome)}>
+                          <Field.Label>Nome do usuário</Field.Label>
                           <Input
                             value={formData.nome}
                             onChange={(event) => atualizarCampo("nome", event.target.value)}
@@ -953,6 +953,21 @@ function FormularioBase({
                           {erroCampo("cpf")}
                         </Field.Root>
                       </Stack>
+
+                      <Field.Root w="full" minW="0" data-validation-field="nascimento" invalid={Boolean(errosValidacao.nascimento)}>
+                        <Field.Label>Data de nascimento</Field.Label>
+                        <Input
+                          type="date"
+                          value={formData.nascimento}
+                          onChange={(event) => atualizarCampo("nascimento", event.target.value)}
+                          required
+                        />
+                        <Text color="gray.600" fontSize="xs">
+                          No celular, toque no campo e escolha dia, mês e ano no
+                          calendário — não precisa digitar as barras.
+                        </Text>
+                        {erroCampo("nascimento")}
+                      </Field.Root>
 
                       {cpfExistente?.cpfConferido === formData.cpf.replace(/\D/g, "") && (
                         <Box bg="yellow.50" borderWidth="1px" borderColor="yellow.300" borderRadius="md" p="3">
@@ -1032,20 +1047,6 @@ function FormularioBase({
                           Informe ao menos um nome de filiação. Use o + para incluir outra (até 3).
                         </Text>
                         {erroCampo("filiacao")}
-                        <Field.Root flex="1" minW="0" data-validation-field="nascimento" invalid={Boolean(errosValidacao.nascimento)}>
-                          <Field.Label>Data de nascimento</Field.Label>
-                          <Input
-                            type="date"
-                            value={formData.nascimento}
-                            onChange={(event) => atualizarCampo("nascimento", event.target.value)}
-                            required
-                          />
-                          <Text color="gray.600" fontSize="xs">
-                            No celular, toque no campo e escolha dia, mês e ano no
-                            calendário — não precisa digitar as barras.
-                          </Text>
-                          {erroCampo("nascimento")}
-                        </Field.Root>
                       </Stack>
 
                       <Stack direction={{ base: "column", md: "row" }} gap="4" w="full">
