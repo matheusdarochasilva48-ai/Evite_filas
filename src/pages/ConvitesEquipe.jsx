@@ -5,6 +5,7 @@ import { LuCopy } from "react-icons/lu"
 import { getSupabaseClient } from "../lib/supabase"
 import { formatarTelefoneBrasil } from "../lib/telefone"
 import { POLOS_RETIRADA } from "../lib/polosRetirada"
+import { CONDICOES_GIRASSOL } from "../lib/condicoesGirassol"
 
 const rotulosStatus = {
   pendente: "Pendente",
@@ -136,6 +137,7 @@ function ConvitesEquipe() {
   const [solicitacaoAprovacao, setSolicitacaoAprovacao] = useState(null)
   const [cidsAprovados, setCidsAprovados] = useState("")
   const [condicaoAprovada, setCondicaoAprovada] = useState("")
+  const [condicaoSelecionada, setCondicaoSelecionada] = useState("")
   const [incluirValidade, setIncluirValidade] = useState(false)
   const [validadeCarteirinha, setValidadeCarteirinha] = useState("")
   const [carregando, setCarregando] = useState(true)
@@ -406,6 +408,12 @@ function ConvitesEquipe() {
   const abrirAprovacao = (solicitacao) => {
     setCidsAprovados(solicitacao.cidsAprovados || "")
     setCondicaoAprovada(solicitacao.condicaoAprovada || "")
+    const conhecida = CONDICOES_GIRASSOL.find(
+      (item) => item.cid === String(solicitacao.cidsAprovados || "").trim().toUpperCase(),
+    )
+    setCondicaoSelecionada(
+      conhecida ? conhecida.cid : solicitacao.cidsAprovados || solicitacao.condicaoAprovada ? "outra" : "",
+    )
     setIncluirValidade(Boolean(solicitacao.validadeCarteirinha))
     setValidadeCarteirinha(solicitacao.validadeCarteirinha || "")
     setSolicitacaoAprovacao(solicitacao)
@@ -1348,25 +1356,65 @@ function ConvitesEquipe() {
                       devem aparecer na carteirinha.
                     </Text>
                     <Field.Root>
-                      <Field.Label>CID(s) aprovado(s)</Field.Label>
-                      <Input
-                        value={cidsAprovados}
-                        onChange={(event) => setCidsAprovados(event.target.value)}
-                        maxLength={120}
-                        placeholder="Ex.: F84.0, F90.0"
-                        required
-                      />
+                      <Field.Label>Condição conforme o laudo</Field.Label>
+                      <NativeSelect.Root>
+                        <NativeSelect.Field
+                          value={condicaoSelecionada}
+                          onChange={(event) => {
+                            const valor = event.target.value
+                            setCondicaoSelecionada(valor)
+                            const item = CONDICOES_GIRASSOL.find((opcao) => opcao.cid === valor)
+                            if (item) {
+                              setCidsAprovados(item.cid)
+                              setCondicaoAprovada(item.descricao)
+                            } else if (valor === "outra") {
+                              setCidsAprovados("")
+                              setCondicaoAprovada("")
+                            }
+                          }}
+                          aria-label="Selecionar condição da carteirinha Girassol"
+                        >
+                          <option value="" disabled>Selecione a condição</option>
+                          {CONDICOES_GIRASSOL.map((item) => (
+                            <option key={item.cid} value={item.cid}>
+                              {item.condicao} — CID {item.cid}
+                            </option>
+                          ))}
+                          <option value="outra">Outra condição</option>
+                        </NativeSelect.Field>
+                        <NativeSelect.Indicator />
+                      </NativeSelect.Root>
+                      <Text color="gray.600" fontSize="sm">
+                        Atalho de preenchimento, não é lista fechada: se a condição do laudo não estiver aqui, escolha “Outra condição”.
+                      </Text>
                     </Field.Root>
-                    <Field.Root>
-                      <Field.Label>Condição da carteirinha</Field.Label>
-                      <Input
-                        value={condicaoAprovada}
-                        onChange={(event) => setCondicaoAprovada(event.target.value)}
-                        maxLength={160}
-                        placeholder="Condição conforme o laudo"
-                        required
-                      />
-                    </Field.Root>
+                    {condicaoSelecionada && (
+                      <>
+                        <Field.Root>
+                          <Field.Label>{condicaoSelecionada === "outra" ? "CID(s) da outra condição" : "CID(s) aprovado(s)"}</Field.Label>
+                          <Input
+                            value={cidsAprovados}
+                            onChange={(event) => setCidsAprovados(event.target.value)}
+                            maxLength={120}
+                            placeholder="Ex.: F84.0, F90.0"
+                            required
+                          />
+                        </Field.Root>
+                        <Field.Root>
+                          <Field.Label>{condicaoSelecionada === "outra" ? "Descrição da outra condição" : "Descrição do diagnóstico na carteirinha"}</Field.Label>
+                          <Input
+                            value={condicaoAprovada}
+                            onChange={(event) => setCondicaoAprovada(event.target.value)}
+                            maxLength={160}
+                            placeholder="Descrição conforme o laudo"
+                            required
+                          />
+                          <Text color="gray.600" fontSize="sm">
+                            Preenchido automaticamente ao selecionar; ajuste se o laudo trouxer subcódigo ou descrição diferente.
+                          </Text>
+                        </Field.Root>
+                      </>
+                    )}
                     <Checkbox.Root
                       checked={incluirValidade}
                       onCheckedChange={(detalhes) => setIncluirValidade(Boolean(detalhes.checked))}
