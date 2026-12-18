@@ -760,14 +760,24 @@ function ConvitesEquipe() {
         )}
 
         {solicitacoesVisiveis.map((solicitacao) => (
-          <Card.Root key={solicitacao.id}>
+          <Card.Root key={solicitacao.id} position="relative">
+            <Box
+              position="absolute"
+              top="3"
+              right="3"
+              fontSize="2xl"
+              lineHeight="1"
+              role="img"
+              aria-label={rotulosTipo[solicitacao.tipoCarteirinha] || "Carteirinha"}
+              title={rotulosTipo[solicitacao.tipoCarteirinha] || "Carteirinha"}
+            >
+              {solicitacao.tipoCarteirinha === "girassol" ? "🌻" : "♾️"}
+            </Box>
             <Card.Body>
               <Flex justifyContent="space-between" alignItems="center" gap="4" wrap="wrap">
                 <Stack gap="1">
                   <Text fontWeight="bold">{solicitacao.nome || "Solicitante"}</Text>
-                  <Text>
-                    {rotulosTipo[solicitacao.tipoCarteirinha] || "Carteirinha"} · Protocolo: {solicitacao.protocolo}
-                  </Text>
+                  <Text>Protocolo: {solicitacao.protocolo}</Text>
                   <Text color="gray.600">
                     Solicitado em {formatarDataHora(solicitacao.criadoEm)}
                   </Text>
