@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
-import { Button, Card, Flex, Stack, Text, Timeline } from "@chakra-ui/react"
+import { Button, Card, Checkbox, Field, Flex, Input, Stack, Text, Textarea, Timeline } from "@chakra-ui/react"
 import { LuCheck, LuCircle, LuClock } from "react-icons/lu"
 import { getSupabaseClient } from "../lib/supabase"
 import { POLOS_RETIRADA } from "../lib/polosRetirada"
@@ -112,6 +112,9 @@ function PortalSolicitante() {
   const [erro, setErro] = useState("")
   const [aviso, setAviso] = useState("")
   const [visao, setVisao] = useState("acompanhar")
+  const [segundaViaAberta, setSegundaViaAberta] = useState("")
+  const [mudancas, setMudancas] = useState({})
+  const [novosDados, setNovosDados] = useState({})
 
   const atualizarDados = useCallback(async (cliente) => {
     const [pedidos, vias] = await Promise.all([
@@ -248,13 +251,29 @@ function PortalSolicitante() {
     setAviso("")
     setAtualizando(solicitacaoId)
     try {
-      const { error: insertError } = await supabase
+      const alteracoes = {
+        oQueMudar: Object.keys(mudancas).filter((chave) => mudancas[chave]),
+        novosDados,
+      }
+      let { error: insertError } = await supabase
         .from("solicitacoes_segundavia")
         .insert({
           solicitacao_id: solicitacaoId,
           solicitante_user_id: userId,
           status: "pendente",
+          alteracoes,
         })
+      if (insertError && /alteracoes/.test(insertError.message || "")) {
+        // Banco ainda sem a coluna nova: registra o pedido sem as alterações
+        // (a migration entra no lançamento) em vez de bloquear o cidadão.
+        ;({ error: insertError } = await supabase
+          .from("solicitacoes_segundavia")
+          .insert({
+            solicitacao_id: solicitacaoId,
+            solicitante_user_id: userId,
+            status: "pendente",
+          }))
+      }
       if (insertError) throw insertError
       setAviso("Pedido de segunda via enviado para análise da equipe.")
       try {
@@ -325,20 +344,89 @@ function PortalSolicitante() {
                       (via) => via.solicitacao_id === sol.id &&
                         ["pendente", "em_analise", "aprovada"].includes(via.status),
                     )
+                    const dados = sol.dados || {}
+                    const aberta = segundaViaAberta === sol.id
+                    const alternar = (chave) => (detalhes) =>
+                      setMudancas((atual) => ({ ...atual, [chave]: Boolean(detalhes.checked) }))
+                    const campoBloqueado = (rotulo, valor) => (
+                      <Field.Root key={rotulo}>
+                        <Field.Label>{rotulo}</Field.Label>
+                        <Input value={valor || ""} disabled readOnly />
+                      </Field.Root>
+                    )
                     return (
-                      <Flex key={sol.id} justifyContent="space-between" alignItems="center" gap="3" wrap="wrap">
-                        <Text>
-                          {sol.tipo_carteirinha === "ciptea" ? "CIPTEA" : "Girassol"} · Protocolo: {sol.protocolo}
-                        </Text>
-                        {viaEmAndamento ? (
-                          <Text color="gray.600" fontSize="sm">Segunda via já em andamento.</Text>
-                        ) : (
-                          <Button colorPalette="green" onClick={() => pedirSegundaVia(sol.id)}
-                            loading={atualizando === sol.id}>
-                            Solicitar segunda via
-                          </Button>
+                      <Stack key={sol.id} gap="3" borderWidth="1px" borderColor="gray.200" borderRadius="md" p="3">
+                        <Flex justifyContent="space-between" alignItems="center" gap="3" wrap="wrap">
+                          <Text>
+                            {sol.tipo_carteirinha === "ciptea" ? "🧩 CIPTEA" : "🌻 Girassol"} · Protocolo: {sol.protocolo}
+                          </Text>
+                          {viaEmAndamento ? (
+                            <Text color="gray.600" fontSize="sm">Segunda via já em andamento.</Text>
+                          ) : (
+                            <Button colorPalette="green" variant={aberta ? "outline" : "solid"}
+                              onClick={() => { setSegundaViaAberta(aberta ? "" : sol.id); setMudancas({}); setNovosDados({}) }}>
+                              {aberta ? "Fechar" : "Solicitar segunda via"}
+                            </Button>
+                          )}
+                        </Flex>
+                        {aberta && !viaEmAndamento && (
+                          <Stack gap="3">
+                            <Text fontWeight="semibold">O que precisa mudar?</Text>
+                            {[["numero", "Número de telefone"], ["foto", "Foto"], ["laudo", "Laudo"], ["outros", "Outros dados"]].map(([chave, rotulo]) => (
+                              <Checkbox.Root key={chave} checked={Boolean(mudancas[chave])} onCheckedChange={alternar(chave)}>
+                                <Checkbox.HiddenInput />
+                                <Checkbox.Control />
+                                <Checkbox.Label>{rotulo}</Checkbox.Label>
+                              </Checkbox.Root>
+                            ))}
+                            <Text color="gray.600" fontSize="sm">
+                              Só os campos do que você marcou ficam liberados. O restante continua como está, bloqueado.
+                            </Text>
+                            {campoBloqueado("Nome (não muda)", (dados.nome || "").toLocaleUpperCase("pt-BR"))}
+                            {campoBloqueado("CPF (não muda)", dados.cpf)}
+                            {mudancas.numero && (
+                              <>
+                                <Field.Root>
+                                  <Field.Label>Novo telefone para emergências</Field.Label>
+                                  <Input inputMode="tel" placeholder={dados.telefoneEmergencia || ""}
+                                    onChange={(e) => setNovosDados((a) => ({ ...a, telefoneEmergencia: e.target.value }))} />
+                                </Field.Root>
+                                <Field.Root>
+                                  <Field.Label>Novo WhatsApp de contato</Field.Label>
+                                  <Input inputMode="tel" placeholder={dados.whatsappContato || ""}
+                                    onChange={(e) => setNovosDados((a) => ({ ...a, whatsappContato: e.target.value }))} />
+                                </Field.Root>
+                              </>
+                            )}
+                            {mudancas.foto && (
+                              <Field.Root>
+                                <Field.Label>Nova foto 3x4</Field.Label>
+                                <Input type="file" accept="image/*"
+                                  onChange={(e) => setNovosDados((a) => ({ ...a, novaFoto: e.target.files?.[0]?.name || "" }))} />
+                              </Field.Root>
+                            )}
+                            {mudancas.laudo && (
+                              <Field.Root>
+                                <Field.Label>Novo laudo</Field.Label>
+                                <Input type="file" accept="image/*,application/pdf"
+                                  onChange={(e) => setNovosDados((a) => ({ ...a, novoLaudo: e.target.files?.[0]?.name || "" }))} />
+                              </Field.Root>
+                            )}
+                            {mudancas.outros && (
+                              <Field.Root>
+                                <Field.Label>Descreva o que precisa mudar</Field.Label>
+                                <Textarea placeholder="Ex.: endereço, responsável, polo de retirada..."
+                                  onChange={(e) => setNovosDados((a) => ({ ...a, outrosDados: e.target.value }))} />
+                              </Field.Root>
+                            )}
+                            <Button colorPalette="green" loading={atualizando === sol.id}
+                              disabled={!Object.values(mudancas).some(Boolean)}
+                              onClick={() => pedirSegundaVia(sol.id)}>
+                              Enviar pedido de segunda via
+                            </Button>
+                          </Stack>
                         )}
-                      </Flex>
+                      </Stack>
                     )
                   })}
                 {solicitacoes.every((sol) => !["emitida", "disponivel_para_retirada", "entregue"].includes(sol.status)) && (
