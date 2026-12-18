@@ -1525,7 +1525,7 @@ function FormularioBase({
                       <Text fontSize="sm" color="gray.600">
                         Anexe os documentos necessários para a solicitação.
                       </Text>
-                      <Stack direction="row" align="stretch" gap="3">
+                      <Stack direction={{ base: "column", md: "row" }} align="stretch" gap="3" w="full" minW="0">
                         <Box
                           flex="1"
                           minW="0"

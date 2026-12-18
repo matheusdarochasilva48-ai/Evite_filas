@@ -264,14 +264,14 @@ function CarteirinhaPreview({
   }
 
   return (
-    <Box className="carteirinha-preview-section">
-      <Text fontWeight="semibold" mb="1">Pré-visualização para conferência</Text>
-      <Stack gap="2" align="start">
+    <Box className="carteirinha-preview-section" w="full" minW="0">
+      <Text fontWeight="semibold" mb="1" textAlign="center">Pré-visualização para conferência</Text>
+      <Stack gap="2" align="center" w="full" minW="0">
         <Text fontSize="sm" fontWeight="medium">
           {ladoVisivel === "frente" ? "Frente" : "Verso"}
         </Text>
         {ladoVisivel === "frente" && fotoSrc && (
-          <Stack gap="2" w="216px" maxW="100%" aria-label="Ajustes da foto">
+          <Stack gap="2" w="full" maxW="320px" mx="auto" aria-label="Ajustes da foto">
             <Text fontSize="sm" fontWeight="medium">
               Arraste a foto com o mouse para ajustar a posição. Na tela sensível ao toque, arraste com um dedo e use dois dedos para aproximar.
             </Text>

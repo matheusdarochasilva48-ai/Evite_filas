@@ -12,6 +12,7 @@
   position: relative;
   width: 216px;
   max-width: 100%;
+  margin-inline: auto;
   aspect-ratio: 54 / 85.4;
   perspective: 1000px;
 }
