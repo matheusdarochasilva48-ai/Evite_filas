@@ -10,8 +10,28 @@ import PortalSolicitante from "./pages/PortalSolicitante"
 import ConvitesEquipe from "./pages/ConvitesEquipe"
 import CarteirinhaOficial from "./pages/CarteirinhaOficial"
 function App() {
+  // Aviso só no build de teste (VITE_AMBIENTE_TESTE=1): o preview aponta
+  // para o banco real, então nada de solicitação real nem mudar status.
+  const ambienteTeste = import.meta.env.VITE_AMBIENTE_TESTE === "1"
   return (
-
+    <>
+      {ambienteTeste && (
+        <div
+          role="alert"
+          style={{
+            background: "#7c2d12",
+            color: "#fff7ed",
+            padding: "10px 14px",
+            textAlign: "center",
+            fontWeight: 600,
+            fontSize: 14,
+            lineHeight: 1.4,
+          }}
+        >
+          VERSÃO DE TESTE — aponta para o banco real. Não envie solicitação
+          real nem mude status na equipe.
+        </div>
+      )}
     <BrowserRouter>
       <Routes>
         <Route path="/" element={<Home />} />
@@ -27,7 +47,7 @@ function App() {
         {/*<Route path="/Estudos" element={<Estudos />} />*/}
       </Routes>
     </BrowserRouter>
-    
+    </>
   )
 }
 

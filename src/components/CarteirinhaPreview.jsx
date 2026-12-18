@@ -11,6 +11,13 @@ function distanciaEntrePontos(primeiro, segundo) {
   return Math.hypot(primeiro.x - segundo.x, primeiro.y - segundo.y)
 }
 
+function formatarValidade(valor) {
+  if (!valor) return ""
+  const data = new Date(`${valor}T00:00:00`)
+  if (Number.isNaN(data.getTime())) return ""
+  return `Validade: ${new Intl.DateTimeFormat("pt-BR").format(data)}`
+}
+
 function formatarDataNascimento(valor) {
   if (!valor) return "Data de nascimento"
   const data = new Date(`${valor}T00:00:00`)
@@ -198,19 +205,23 @@ function CarteirinhaPreview({
   const localEData = `${localNascimento} • ${formatarDataNascimento(dados.nascimento)}`
   const camposFrente = tipo === "ciptea"
     ? [
-        { nome: "usuario", valor: dados.nome || "Nome do usuário", classe: "carteirinha-preview-name", posicao: { left: "10%", top: "49%", width: "80%", textAlign: "center" } },
+        { nome: "usuario", valor: (dados.nome || "Nome do usuário").toLocaleUpperCase("pt-BR"), classe: "carteirinha-preview-name", posicao: { left: "10%", top: "49%", width: "80%", textAlign: "center" } },
         { nome: "cid", valor: "F84", posicao: { left: "7%", top: "59.1%", width: "21%" } },
         { nome: "sangue", valor: dados.tipoSanguineo || "Fator RH", posicao: { left: "34%", top: "59.1%", width: "17%" } },
         { nome: "cpf", valor: dados.cpf || "CPF", posicao: { left: "54.5%", top: "59.1%", width: "39%" } },
         { nome: "nascimento", valor: localEData, posicao: { left: "7%", top: "68.2%", width: "86%" } },
       ]
     : [
-        { nome: "usuario", valor: dados.nome || "Nome do usuário", classe: "carteirinha-preview-name", posicao: { left: "10%", top: "49%", width: "80%", textAlign: "center" } },
+        { nome: "usuario", valor: (dados.nome || "Nome do usuário").toLocaleUpperCase("pt-BR"), classe: "carteirinha-preview-name", posicao: { left: "10%", top: "49%", width: "80%", textAlign: "center" } },
         { nome: "cid", valor: dados.cidsAprovados || "A validar", posicao: { left: "7%", top: "60.5%", width: "31%" } },
         { nome: "condicao", valor: dados.condicaoAprovada || "Após análise do laudo", posicao: { left: "47%", top: "60.5%", width: "45%" } },
         { nome: "nascimento", valor: localEData, posicao: { left: "7%", top: "68.2%", width: "63%" } },
         { nome: "sangue", valor: dados.tipoSanguineo || "Fator RH", posicao: { left: "75%", top: "68.2%", width: "17%" } },
         { nome: "cpf", valor: dados.cpf || "CPF", posicao: { left: "7%", top: "76.3%", width: "34%" } },
+        // Validade opcional: só aparece quando a equipe incluiu na análise.
+        ...(formatarValidade(dados.validadeCarteirinha)
+          ? [{ nome: "validade", valor: formatarValidade(dados.validadeCarteirinha), posicao: { left: "47%", top: "76.3%", width: "45%" } }]
+          : []),
       ]
 
   const camposVerso = [

@@ -134,6 +134,9 @@
 .carteirinha-preview-name {
   color: #fff;
   font-size: clamp(7px, 4cqw, 10px);
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
   text-shadow: 0 1px 2px rgb(0 0 0 / 75%);
 }
 
@@ -235,6 +238,36 @@
 
   .carteirinha-preview-watermark-layer {
     display: none !important;
+  }
+
+  /* Escala 100%: cada face ocupa exatamente 54 x 85,4 mm da página.
+     Cores exatas para a arte e os textos não saírem apagados. */
+  .carteirinha-oficial-section,
+  .carteirinha-oficial-page,
+  .carteirinha-preview-art,
+  .carteirinha-preview-photo,
+  .carteirinha-preview-field {
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+  }
+
+  .carteirinha-preview-field {
+    color: #000 !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.01em;
+    text-rendering: geometricPrecision;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .carteirinha-preview-name {
+    color: #000 !important;
+    text-shadow: none !important;
+    text-transform: uppercase !important;
+  }
+
+  .carteirinha-preview-phone {
+    color: #fff200 !important;
+    text-shadow: 0 1px 2px rgb(0 0 0 / 85%) !important;
   }
 }
 

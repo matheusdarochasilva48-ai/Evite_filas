@@ -7,6 +7,7 @@ const REPORT_STATUSES = [
   "aprovada",
   "emitida",
   "disponivel_para_retirada",
+  "entregue",
 ];
 const REPORT_MIME_TYPES: Record<string, string> = {
   pdf: "application/pdf",

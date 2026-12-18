@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { Button, Card, Flex, Field, Input, Stack, Text } from "@chakra-ui/react"
-import { IMaskInput } from "react-imask"
 import { PasswordInput } from "@/components/ui/password-input"
 import { getSupabaseClient } from "../lib/supabase"
-import { formatarTelefoneBrasil, normalizarTelefoneBrasil } from "../lib/telefone"
+import { normalizarTelefoneBrasil } from "../lib/telefone"
 
 async function mensagemDoErro(erro, fallback) {
   const resposta = erro?.context
@@ -27,12 +26,13 @@ function AtivarConta() {
     return {
       protocolo: parametros.get("protocolo") || "",
       codigo: parametros.get("codigo") || "",
-      telefone: telefoneConvite ? formatarTelefoneBrasil(telefoneConvite) : "",
+      // Links antigos traziam o telefone; ele é repassado só por
+      // compatibilidade e não é mais pedido nem exigido na tela.
+      telefone: telefoneConvite || "",
     }
   })
   const [protocolo, setProtocolo] = useState(dadosDoConvite.protocolo)
   const [codigo, setCodigo] = useState(dadosDoConvite.codigo)
-  const [telefone, setTelefone] = useState(dadosDoConvite.telefone)
   const [senha, setSenha] = useState("")
   const [confirmacaoSenha, setConfirmacaoSenha] = useState("")
   const [senhaVisivel, setSenhaVisivel] = useState(false)
@@ -52,11 +52,6 @@ function AtivarConta() {
   const ativar = async (event) => {
     event.preventDefault()
     setErro("")
-    const phone = normalizarTelefoneBrasil(telefone)
-    if (!phone) {
-      setErro("Informe o WhatsApp cadastrado completo com DDD.")
-      return
-    }
     if (!/^\d{16}$/.test(codigo)) {
       setErro("O código de ativação deve ter 16 números.")
       return
@@ -76,7 +71,7 @@ function AtivarConta() {
       const ativacao = {
         protocolo: protocolo.trim(),
         codigo,
-        telefone: phone,
+        telefone: dadosDoConvite.telefone || undefined,
         senha,
       }
 
@@ -160,7 +155,7 @@ function AtivarConta() {
         <Card.Header>
           <Card.Title>Ativar acesso ao portal</Card.Title>
           <Card.Description>
-            Use o protocolo e o código recebidos da equipe para validar o convite. O WhatsApp cadastrado serve somente para essa validação; o acesso ao portal é feito pelo CPF do titular.
+            Use o protocolo e o código recebidos da equipe para criar sua senha. Depois, o acesso ao portal é feito pelo CPF do titular e essa senha; o telefone é só contato e não é usado para entrar.
           </Card.Description>
         </Card.Header>
         <form onSubmit={ativar}>
@@ -183,19 +178,6 @@ function AtivarConta() {
                   maxLength={16}
                   value={codigo}
                   onChange={(event) => setCodigo(event.target.value.replace(/\D/g, ""))}
-                  required
-                />
-              </Field.Root>
-              <Field.Root>
-                <Field.Label>WhatsApp do convite (para validação)</Field.Label>
-                <IMaskInput
-                  className="mascarados"
-                  mask="+55 (00) 00000 - 0000"
-                  type="tel"
-                  autoComplete="tel"
-                  placeholder="+55 (00) 00000 - 0000"
-                  value={telefone}
-                  onAccept={(valor) => setTelefone(valor)}
                   required
                 />
               </Field.Root>

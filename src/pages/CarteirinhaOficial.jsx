@@ -32,6 +32,7 @@ function CarteirinhaOficial() {
   const { id } = useParams()
   const navigate = useNavigate()
   const [cartao, setCartao] = useState(null)
+  const [ehEquipe, setEhEquipe] = useState(false)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState("")
 
@@ -46,6 +47,13 @@ function CarteirinhaOficial() {
           navigate("/login", { replace: true })
           return
         }
+
+        const { data: perfil } = await supabase
+          .from("perfis")
+          .select("papel")
+          .eq("user_id", sessionData.session.user.id)
+          .maybeSingle()
+        if (ativo) setEhEquipe(perfil?.papel === "equipe")
 
         const { data, error: cardError } = await supabase.functions.invoke(
           "get-applicant-card",
@@ -94,7 +102,7 @@ function CarteirinhaOficial() {
           </Stack>
           <Flex gap="2" wrap="wrap">
             <Button variant="outline" onClick={() => navigate(-1)}>Voltar</Button>
-            {cartao && (
+            {cartao && ehEquipe && (
               <Button colorPalette="blue" onClick={() => window.print()}>
               Imprimir / salvar como PDF
               </Button>
@@ -111,15 +119,25 @@ function CarteirinhaOficial() {
         {erro && <Text color="red.600" role="alert">{erro}</Text>}
         {cartao && imagens && (
           <>
-            <Text color="gray.600" fontSize="sm">
-              Na janela de impressão, escolha “Salvar como PDF”. Frente e verso
-              serão impressos em páginas verticais de 54 × 85,4 mm.
-            </Text>
+            {ehEquipe ? (
+              <Text color="gray.600" fontSize="sm">
+                Para imprimir no tamanho certo, use escala 100% (sem “ajustar à
+                página”), margens “Nenhuma” e ative “Gráficos de fundo”. Frente e
+                verso saem em páginas verticais de 54 × 85,4 mm; para gerar o
+                arquivo, escolha “Salvar como PDF” na janela de impressão.
+              </Text>
+            ) : (
+              <Text color="gray.600" fontSize="sm">
+                Esta é a visualização da sua carteirinha. A impressão é feita pela
+                equipe da SEMDIH e a retirada acontece no polo escolhido.
+              </Text>
+            )}
             <Box p="3" borderWidth="1px" borderColor="orange.300" bg="orange.50" borderRadius="md">
               <Text fontSize="sm">
-                O QR code da carteirinha abre o laudo médico sem senha. Qualquer
-                pessoa que tiver acesso ao cartão ou ao QR poderá visualizar o
-                documento.
+                <strong>Atenção:</strong> o QR code da carteirinha abre o laudo
+                médico sem senha, para conferência rápida. Qualquer pessoa que
+                tiver acesso ao cartão ou ao QR poderá visualizar o documento —
+                não compartilhe foto da carteirinha nem o link desta página.
               </Text>
             </Box>
             <CarteirinhaPreview

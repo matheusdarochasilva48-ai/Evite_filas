@@ -89,11 +89,8 @@ Deno.serve(async (request) => {
       error: "Esta solicitação já está vinculada a uma conta.",
     }, 409);
   }
-  if (!solicitacao.whatsapp_contato) {
-    return jsonResponse({
-      error: "Sem WhatsApp informado. Faça a ativação presencialmente.",
-    }, 409);
-  }
+  // WhatsApp é só contato para envio manual: sem ele, a equipe entrega
+  // código e link presencialmente. O acesso é pelo CPF do titular.
 
   const agora = new Date();
   const expiraEm = new Date(agora.getTime() + 7 * 24 * 60 * 60 * 1000)
@@ -117,7 +114,7 @@ Deno.serve(async (request) => {
     .from("convites_solicitantes")
     .insert({
       solicitacao_id: solicitacaoId,
-      telefone: solicitacao.whatsapp_contato,
+      telefone: solicitacao.whatsapp_contato || null,
       codigo_hash: codigoHash,
       criado_por: user.id,
       expira_em: expiraEm,
@@ -133,7 +130,7 @@ Deno.serve(async (request) => {
     nome: typeof solicitacao.dados?.nome === "string"
       ? solicitacao.dados.nome
       : "",
-    whatsappContato: solicitacao.whatsapp_contato,
+    whatsappContato: solicitacao.whatsapp_contato || null,
     codigo,
     expiraEm,
   });

@@ -9,12 +9,6 @@ import {
   normalizarCpf,
 } from "../_shared/cpf.ts";
 
-function normalizarTelefone(valor: string) {
-  const digitos = valor.replace(/\D/g, "");
-  const completo = digitos.length === 11 ? `55${digitos}` : digitos;
-  return /^55[1-9]\d9\d{8}$/.test(completo) ? `+${completo}` : "";
-}
-
 async function hashCodigo(codigo: string) {
   const digest = await crypto.subtle.digest(
     "SHA-256",
@@ -57,16 +51,12 @@ Deno.serve(async (request) => {
     ? body.protocolo.trim()
     : "";
   const codigo = typeof body.codigo === "string" ? body.codigo.trim() : "";
-  const telefone = typeof body.telefone === "string"
-    ? normalizarTelefone(body.telefone)
-    : "";
+  // Telefone não é credencial: é só contato. Links antigos podem enviá-lo;
+  // ele é ignorado na validação, que usa protocolo + código do convite.
   const senha = typeof body.senha === "string" ? body.senha : "";
 
   if (!protocolo || protocolo.length > 64 || !/^\d{16}$/.test(codigo)) {
     return jsonResponse({ error: "Protocolo ou código inválido." }, 400);
-  }
-  if (!telefone) {
-    return jsonResponse({ error: "Informe o celular completo com DDD." }, 400);
   }
   if (senha.length === 0 || senha.length > 128) {
     return jsonResponse({
@@ -80,7 +70,6 @@ Deno.serve(async (request) => {
     {
       p_protocolo: protocolo,
       p_codigo_hash: codigoHash,
-      p_telefone: telefone,
     },
   );
 
@@ -244,7 +233,6 @@ Deno.serve(async (request) => {
     {
       p_protocolo: protocolo,
       p_codigo_hash: codigoHash,
-      p_telefone: telefone,
       p_user_id: userId,
     },
   );
