@@ -125,6 +125,7 @@ function ConvitesEquipe() {
   const [filtroTipo, setFiltroTipo] = useState("todos")
   const [filtroPolo, setFiltroPolo] = useState("todos")
   const [ordenacao, setOrdenacao] = useState("recentes")
+  const [resumoAberto, setResumoAberto] = useState(false)
   const [solicitacaoExclusao, setSolicitacaoExclusao] = useState(null)
   const [solicitacaoEntrega, setSolicitacaoEntrega] = useState(null)
   const [confirmacaoExclusao, setConfirmacaoExclusao] = useState("")
@@ -637,7 +638,7 @@ function ConvitesEquipe() {
         )}
 
         {solicitacoes.length > 0 && (
-          <Flex gap="2" wrap="wrap" aria-label="Filtrar solicitações por status">
+          <Flex gap="2" wrap={{ base: "nowrap", md: "wrap" }} overflowX={{ base: "auto", md: "visible" }} pb={{ base: "1", md: "0" }} maxW="100%" aria-label="Filtrar solicitações por status">
             {filtrosStatus.map((filtro) => {
               const quantidade = filtro.value === "todas"
                 ? solicitacoes.length
@@ -646,6 +647,7 @@ function ConvitesEquipe() {
                 <Button
                   key={filtro.value}
                   size="sm"
+                  flexShrink="0"
                   variant={filtroStatus === filtro.value ? "solid" : "outline"}
                   colorPalette={filtroStatus === filtro.value ? "blue" : "gray"}
                   aria-pressed={filtroStatus === filtro.value}
@@ -659,28 +661,46 @@ function ConvitesEquipe() {
         )}
 
         {solicitacoes.length > 0 && (
-          <Flex gap="2" wrap="wrap" aria-label="Indicadores da fila">
-            {indicadores.map((indicador) => (
-              <Box
-                key={indicador.rotulo}
-                borderWidth="1px"
-                borderColor="gray.200"
-                borderRadius="md"
-                bg="white"
-                px="3"
-                py="2"
-                minW="110px"
-              >
-                <Text fontSize="xl" fontWeight="bold" lineHeight="1.1">{indicador.valor}</Text>
-                <Text fontSize="xs" color="gray.600">{indicador.rotulo}</Text>
-              </Box>
-            ))}
-          </Flex>
+          <Box>
+            <Button
+              size="sm"
+              variant="ghost"
+              display={{ base: "inline-flex", md: "none" }}
+              aria-expanded={resumoAberto}
+              onClick={() => setResumoAberto((aberto) => !aberto)}
+            >
+              {resumoAberto ? "Ocultar resumo" : "Resumo da fila"}
+            </Button>
+            <Flex
+              gap="2"
+              wrap="wrap"
+              aria-label="Indicadores da fila"
+              display={{ base: resumoAberto ? "flex" : "none", md: "flex" }}
+              mt={{ base: "2", md: "0" }}
+            >
+              {indicadores.map((indicador) => (
+                <Box
+                  key={indicador.rotulo}
+                  borderWidth="1px"
+                  borderColor="gray.200"
+                  borderRadius="md"
+                  bg="white"
+                  px="3"
+                  py="2"
+                  minW={{ base: "calc(50% - 4px)", md: "110px" }}
+                  flex={{ base: "1 1 calc(50% - 4px)", md: "0 1 auto" }}
+                >
+                  <Text fontSize="xl" fontWeight="bold" lineHeight="1.1">{indicador.valor}</Text>
+                  <Text fontSize="xs" color="gray.600">{indicador.rotulo}</Text>
+                </Box>
+              ))}
+            </Flex>
+          </Box>
         )}
 
         {solicitacoes.length > 0 && (
-          <Flex gap="3" wrap="wrap" alignItems="flex-end">
-            <Field.Root flex="2" minW="220px">
+          <Flex gap={{ base: "2", md: "3" }} wrap="wrap" alignItems="flex-end">
+            <Field.Root flex={{ base: "1 1 100%", md: "2" }} minW={{ base: "0", md: "220px" }}>
               <Field.Label>Buscar por nome, protocolo ou CPF</Field.Label>
               <Input
                 value={busca}
@@ -688,7 +708,7 @@ function ConvitesEquipe() {
                 placeholder="Ex.: Maria, SM1234 ou 123.456.789-00"
               />
             </Field.Root>
-            <Field.Root flex="1" minW="160px">
+            <Field.Root flex={{ base: "1 1 calc(50% - 4px)", md: "1" }} minW={{ base: "0", md: "160px" }}>
               <Field.Label>Tipo de carteirinha</Field.Label>
               <NativeSelect.Root>
                 <NativeSelect.Field
@@ -702,7 +722,7 @@ function ConvitesEquipe() {
                 <NativeSelect.Indicator />
               </NativeSelect.Root>
             </Field.Root>
-            <Field.Root flex="1" minW="180px">
+            <Field.Root flex={{ base: "1 1 calc(50% - 4px)", md: "1" }} minW={{ base: "0", md: "180px" }}>
               <Field.Label>Polo de retirada</Field.Label>
               <NativeSelect.Root>
                 <NativeSelect.Field
@@ -719,7 +739,7 @@ function ConvitesEquipe() {
                 <NativeSelect.Indicator />
               </NativeSelect.Root>
             </Field.Root>
-            <Field.Root flex="1" minW="180px">
+            <Field.Root flex={{ base: "1 1 calc(50% - 4px)", md: "1" }} minW={{ base: "0", md: "180px" }} maxW={{ base: "calc(50% - 4px)", md: "none" }}>
               <Field.Label>Ordenar por</Field.Label>
               <NativeSelect.Root>
                 <NativeSelect.Field
@@ -744,11 +764,11 @@ function ConvitesEquipe() {
             </Text>
             <Button
               size="sm"
-              variant="outline"
+              variant="ghost"
               onClick={exportarCsv}
               disabled={solicitacoesVisiveis.length === 0}
             >
-              Exportar CSV da lista filtrada
+              Exportar CSV
             </Button>
           </Flex>
         )}
