@@ -20,32 +20,56 @@ const etapasProcesso = [
   {
     status: "recebida",
     titulo: "Solicitação recebida",
-    descricao: "Recebemos seus dados e documentos.",
+    descricoes: {
+      pendente: "Sua solicitação ainda vai ser registrada.",
+      andamento: "Recebemos seus dados e documentos.",
+      concluida: "Recebemos seus dados e documentos.",
+    },
   },
   {
     status: "em_analise",
     titulo: "Análise do laudo e dos documentos",
-    descricao: "A equipe está conferindo as informações e o laudo médico.",
+    descricoes: {
+      pendente: "A equipe ainda vai conferir o laudo e os documentos.",
+      andamento: "A equipe está conferindo as informações e o laudo médico.",
+      concluida: "A equipe conferiu as informações e o laudo médico.",
+    },
   },
   {
     status: "aprovada",
     titulo: "Laudo aprovado",
-    descricao: "Depois da aprovação do laudo e dos dados, a carteirinha entra para emissão pela equipe.",
+    descricoes: {
+      pendente: "Depois da análise, o laudo ainda vai ser aprovado ou recusado.",
+      andamento: "O laudo foi aprovado. A carteirinha entra para emissão pela equipe.",
+      concluida: "O laudo foi aprovado.",
+    },
   },
   {
     status: "emitida",
-    titulo: "Carteirinha emitida",
-    descricao: "A equipe já imprimiu a carteirinha.",
+    titulo: "Emissão",
+    descricoes: {
+      pendente: "A equipe ainda vai preparar e imprimir a carteirinha.",
+      andamento: "A equipe está preparando a carteirinha para impressão.",
+      concluida: "A equipe já imprimiu a carteirinha.",
+    },
   },
   {
     status: "disponivel_para_retirada",
     titulo: "Disponível para retirada",
-    descricao: "A carteirinha pode ser retirada no polo escolhido na solicitação.",
+    descricoes: {
+      pendente: "Depois de emitida, a carteirinha vai ficar disponível no polo escolhido.",
+      andamento: "A carteirinha pode ser retirada no polo escolhido na solicitação.",
+      concluida: "A carteirinha ficou disponível para retirada no polo escolhido.",
+    },
   },
   {
     status: "entregue",
     titulo: "Carteirinha entregue",
-    descricao: "A carteirinha já foi retirada. Guarde bem e apresente quando for solicitado.",
+    descricoes: {
+      pendente: "A entrega é registrada quando você retirar a carteirinha no polo.",
+      andamento: "A carteirinha já foi retirada. Guarde bem e apresente quando for solicitado.",
+      concluida: "A carteirinha já foi retirada. Guarde bem e apresente quando for solicitado.",
+    },
   },
 ]
 
@@ -87,6 +111,7 @@ function PortalSolicitante() {
   const [atualizando, setAtualizando] = useState("")
   const [erro, setErro] = useState("")
   const [aviso, setAviso] = useState("")
+  const [visao, setVisao] = useState("acompanhar")
 
   const atualizarDados = useCallback(async (cliente) => {
     const [pedidos, vias] = await Promise.all([
@@ -257,6 +282,19 @@ function PortalSolicitante() {
           <Button variant="outline" onClick={sair}>Sair</Button>
         </Flex>
 
+        <Flex gap="3" wrap="wrap">
+          <Button flex="1" minW="200px" size="lg" h="auto" py="4" whiteSpace="normal"
+            colorPalette="blue" variant={visao === "acompanhar" ? "solid" : "outline"}
+            onClick={() => setVisao("acompanhar")}>
+            Acompanhar carteirinha atual
+          </Button>
+          <Button flex="1" minW="200px" size="lg" h="auto" py="4" whiteSpace="normal"
+            colorPalette="green" variant={visao === "segunda-via" ? "solid" : "outline"}
+            onClick={() => setVisao("segunda-via")}>
+            Solicitar segunda via
+          </Button>
+        </Flex>
+
         {erro && <Text color="red.600" role="alert">{erro}</Text>}
         {aviso && <Text color="green.700" role="status">{aviso}</Text>}
         {carregando && <Text>Carregando seus pedidos...</Text>}
@@ -271,16 +309,53 @@ function PortalSolicitante() {
           </Card.Root>
         )}
 
-        {solicitacoes.map((solicitacao) => {
+        {visao === "segunda-via" && (
+          <Card.Root>
+            <Card.Body>
+              <Stack gap="3">
+                <Text fontWeight="bold">Solicitar segunda via</Text>
+                <Text color="gray.600" fontSize="sm">
+                  A segunda via pode ser pedida depois que a carteirinha é emitida.
+                  A equipe analisa o pedido e avisa quando estiver pronta.
+                </Text>
+                {solicitacoes
+                  .filter((sol) => ["emitida", "disponivel_para_retirada", "entregue"].includes(sol.status))
+                  .map((sol) => {
+                    const viaEmAndamento = segundasVias.some(
+                      (via) => via.solicitacao_id === sol.id &&
+                        ["pendente", "em_analise", "aprovada"].includes(via.status),
+                    )
+                    return (
+                      <Flex key={sol.id} justifyContent="space-between" alignItems="center" gap="3" wrap="wrap">
+                        <Text>
+                          {sol.tipo_carteirinha === "ciptea" ? "CIPTEA" : "Girassol"} · Protocolo: {sol.protocolo}
+                        </Text>
+                        {viaEmAndamento ? (
+                          <Text color="gray.600" fontSize="sm">Segunda via já em andamento.</Text>
+                        ) : (
+                          <Button colorPalette="green" onClick={() => pedirSegundaVia(sol.id)}
+                            loading={atualizando === sol.id}>
+                            Solicitar segunda via
+                          </Button>
+                        )}
+                      </Flex>
+                    )
+                  })}
+                {solicitacoes.every((sol) => !["emitida", "disponivel_para_retirada", "entregue"].includes(sol.status)) && (
+                  <Text color="gray.600">Nenhuma carteirinha emitida ainda para pedir segunda via.</Text>
+                )}
+              </Stack>
+            </Card.Body>
+          </Card.Root>
+        )}
+
+        {visao === "acompanhar" && solicitacoes.map((solicitacao) => {
           const viasDoPedido = segundasVias.filter(
             (via) => via.solicitacao_id === solicitacao.id,
           )
           const viaEmAndamento = viasDoPedido.some(
             (via) => ["pendente", "em_analise", "aprovada"].includes(via.status),
           )
-          const podeSolicitar = ["emitida", "disponivel_para_retirada", "entregue"].includes(
-            solicitacao.status,
-          ) && !viaEmAndamento
           const cartaoDisponivel = ["aprovada", "emitida", "disponivel_para_retirada", "entregue"].includes(
             solicitacao.status,
           ) && (
@@ -329,9 +404,15 @@ function PortalSolicitante() {
                       const concluida = indice < etapaAtual ||
                         (solicitacao.status === "entregue" && atual)
                       const recusadaAtual = solicitacao.status === "recusada" && atual
+                      const estadoEtapa = concluida ? "concluida" : atual ? "andamento" : "pendente"
                       const descricao = recusadaAtual
                         ? "A equipe identificou uma pendência. Consulte as orientações recebidas ou entre em contato com a equipe."
-                        : etapa.descricao
+                        : etapa.descricoes[estadoEtapa]
+                      const rotuloEstado = concluida
+                        ? "concluída"
+                        : atual
+                          ? "em andamento"
+                          : "pendente"
 
                       return (
                         <Timeline.Item key={etapa.status}>
@@ -349,14 +430,8 @@ function PortalSolicitante() {
                           </Timeline.Connector>
                           <Timeline.Content>
                             <Timeline.Title fontWeight={atual ? "bold" : "medium"}>
-                              {etapa.titulo}
-                              {concluida && atual
-                                ? " — concluída"
-                                : atual
-                                  ? " — etapa atual"
-                                  : concluida
-                                    ? " — concluída"
-                                    : " — próxima"}
+                              {etapa.titulo} — {rotuloEstado}
+                              {atual && !concluida ? " (etapa atual)" : ""}
                             </Timeline.Title>
                             <Timeline.Description>
                               {descricao}
@@ -395,16 +470,6 @@ function PortalSolicitante() {
                         A equipe está concluindo os CID(s) e a condição que serão impressos na carteirinha.
                       </Text>
                     )}
-                  {podeSolicitar && (
-                    <Button
-                      alignSelf="flex-start"
-                      colorPalette="blue"
-                      onClick={() => pedirSegundaVia(solicitacao.id)}
-                      loading={atualizando === solicitacao.id}
-                    >
-                      Solicitar segunda via
-                    </Button>
-                  )}
                   {["emitida", "disponivel_para_retirada", "entregue"].includes(solicitacao.status) && viaEmAndamento && (
                     <Text color="gray.600">
                       Você já tem um pedido de segunda via em andamento.
