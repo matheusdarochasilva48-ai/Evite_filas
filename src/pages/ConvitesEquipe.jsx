@@ -531,18 +531,34 @@ function ConvitesEquipe() {
 
   const statusAberto = (s) => !["entregue", "recusada"].includes(s.status)
   const cpfDe = (s) => apenasDigitos(s.dadosFormulario?.cpf)
+  // Mesma pessoa: CPF quando a lista traz os dados do formulário; sem CPF,
+  // nome igual + nascimento ou WhatsApp iguais (a lista pode vir sem CPF).
+  const mesmaPessoa = (a, b) => {
+    if (cpfDe(a).length === 11 && cpfDe(b).length === 11) return cpfDe(a) === cpfDe(b)
+    const nomeA = normalizarBusca(a.nome)
+    if (!nomeA || nomeA !== normalizarBusca(b.nome)) return false
+    const nascA = a.dadosFormulario?.nascimento
+    const nascB = b.dadosFormulario?.nascimento
+    if (nascA && nascB) return nascA === nascB
+    const whatsA = apenasDigitos(a.whatsappContato)
+    const whatsB = apenasDigitos(b.whatsappContato)
+    return whatsA.length >= 10 && whatsA === whatsB
+  }
+  const chavePessoa = (s) => cpfDe(s).length === 11
+    ? `cpf-${cpfDe(s)}`
+    : `nome-${normalizarBusca(s.nome)}-${s.dadosFormulario?.nascimento || apenasDigitos(s.whatsappContato)}`
   const outraAbertaDe = (solicitacao) => solicitacoes.find((outra) =>
     outra.id !== solicitacao.id && statusAberto(outra) && statusAberto(solicitacao) &&
-    cpfDe(outra).length === 11 && cpfDe(outra) === cpfDe(solicitacao) &&
+    mesmaPessoa(outra, solicitacao) &&
     outra.tipoCarteirinha !== solicitacao.tipoCarteirinha)
   const unidadesFila = []
-  const cpfsAgrupados = new Set()
+  const pessoasAgrupadas = new Set()
   for (const solicitacao of solicitacoesVisiveis) {
     const outra = outraAbertaDe(solicitacao)
     const outraVisivel = outra && solicitacoesVisiveis.some((s) => s.id === outra.id)
-    if (outraVisivel && !cpfsAgrupados.has(cpfDe(solicitacao))) {
-      cpfsAgrupados.add(cpfDe(solicitacao))
-      unidadesFila.push({ chave: `conjunta-${cpfDe(solicitacao)}`, conjunta: true, itens: [solicitacao, outra] })
+    if (outraVisivel && !pessoasAgrupadas.has(chavePessoa(solicitacao))) {
+      pessoasAgrupadas.add(chavePessoa(solicitacao))
+      unidadesFila.push({ chave: `conjunta-${chavePessoa(solicitacao)}`, conjunta: true, itens: [solicitacao, outra] })
     } else if (!outraVisivel) {
       unidadesFila.push({ chave: solicitacao.id, conjunta: false, itens: [solicitacao] })
     }
@@ -968,10 +984,15 @@ function ConvitesEquipe() {
         )}
 
         {unidadesFila.map((unidade) => unidade.conjunta ? (
-          <Box key={unidade.chave} borderWidth="2px" borderColor="purple.300" borderRadius="lg" bg="purple.50" p="2">
-            <Text fontWeight="bold" color="purple.800" px="1" pb="2">
-              🌻 + 🧩 Mesma pessoa com as duas carteirinhas em aberto — emitir as duas juntas, em sequência, para buscar ambas de uma vez.
-            </Text>
+          <Box key={unidade.chave} borderWidth="3px" borderColor="purple.500" borderRadius="lg" bg="purple.50" p="2" boxShadow="md">
+            <Box bg="purple.600" color="white" borderRadius="md" px="3" py="2" mb="2">
+              <Text fontWeight="bold" fontSize="md">
+                🌻 + 🧩 Duas carteirinhas da mesma pessoa — emitir juntas em sequência
+              </Text>
+              <Text fontSize="sm">
+                {unidade.itens[0].nome} · Girassol e CIPTEA em aberto: emita as duas para o solicitante buscar ambas de uma vez.
+              </Text>
+            </Box>
             <Stack gap="2">{unidade.itens.map((solicitacao) => renderCartaoSolicitacao(solicitacao))}</Stack>
           </Box>
         ) : renderCartaoSolicitacao(unidade.itens[0]))}
