@@ -1,8 +1,6 @@
-// Número de WhatsApp da equipe da SEMDIH para pedir convite de acesso.
-// TODO (Matheus): preencher com o número oficial da equipe, só dígitos
-// com DDI+DDD (ex.: "55219XXXXXXXX"). Enquanto estiver vazio, o botão
-// copia a mensagem pronta para a pessoa enviar à equipe.
-export const NUMERO_WHATSAPP_EQUIPE = ""
+// Número oficial de WhatsApp da equipe da SEMDIH para pedir convite de
+// acesso, só dígitos com DDI+DDD.
+export const NUMERO_WHATSAPP_EQUIPE = "5521966698637"
 
 export function mensagemPedirConvite({ nome, cpf, protocolo }) {
   const linhas = [
