@@ -791,7 +791,7 @@ function ConvitesEquipe() {
               aria-label={rotulosTipo[solicitacao.tipoCarteirinha] || "Carteirinha"}
               title={rotulosTipo[solicitacao.tipoCarteirinha] || "Carteirinha"}
             >
-              {solicitacao.tipoCarteirinha === "girassol" ? "🌻" : "♾️"}
+              {solicitacao.tipoCarteirinha === "girassol" ? "🌻" : "🧩"}
             </Box>
             <Card.Body>
               <Flex justifyContent="space-between" alignItems="center" gap="4" wrap="wrap">
