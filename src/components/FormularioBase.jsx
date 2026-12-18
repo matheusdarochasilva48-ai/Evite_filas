@@ -1601,7 +1601,7 @@ function FormularioBase({
                           titulo: "Identificação",
                           etapa: 0,
                           linhas: [
-                            ["Nome completo", formData.nome],
+                            ["Nome completo", (formData.nome || "").toLocaleUpperCase("pt-BR")],
                             ["CPF", formData.cpf],
                             ["Filiação", formData.filiacoes.filter((f) => f.nome.trim()).map((f) => f.vinculo ? `${f.vinculo}: ${f.nome}` : f.nome).join("; ")],
                             ["Data de nascimento", formatarDataResumo(formData.nascimento)],
