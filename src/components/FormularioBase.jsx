@@ -896,8 +896,8 @@ function FormularioBase({
                   {/* Step 0 — Identificação */}
                   <Steps.Content index={0}>
                     <Stack gap="4" w="full" minW="0">
-                      <Stack direction={{ base: "column", md: "row" }} gap="4" w="full">
-                        <Field.Root flex="2" minW="0" data-validation-field="nome" invalid={Boolean(errosValidacao.nome)}>
+                      <Stack direction="row" gap="3" w="full">
+                        <Field.Root flex="1.5" minW="0" data-validation-field="nome" invalid={Boolean(errosValidacao.nome)}>
                           <Field.Label>Nome completo do usuário</Field.Label>
                           <Input
                             value={formData.nome}
@@ -923,8 +923,8 @@ function FormularioBase({
 
                       <Stack gap="3" w="full" data-validation-field="filiacao">
                         {formData.filiacoes.map((filiacao, indice) => (
-                          <Stack key={indice} direction={{ base: "column", sm: "row" }} gap="3" w="full" alignItems={{ base: "stretch", sm: "flex-end" }}>
-                            <Field.Root w={{ base: "full", sm: "180px" }} flexShrink="0">
+                          <Stack key={indice} direction="row" gap="3" w="full" alignItems="flex-end">
+                            <Field.Root w="128px" flexShrink="0">
                               <Field.Label>{indice === 0 ? "Filiação" : indice === 2 ? "Multiparentalidade (terceira filiação)" : `Filiação ${indice + 1}`}</Field.Label>
                               <NativeSelect.Root>
                                 <NativeSelect.Field
@@ -989,7 +989,7 @@ function FormularioBase({
                       </Text>
                       {erroCampo("filiacao")}
 
-                      <Stack direction={{ base: "column", md: "row" }} gap="4" w="full">
+                      <Stack direction="row" gap="3" w="full" alignItems="flex-start">
                         <CampoDigitavel
                           rotulo="Estado de nascimento"
                           placeholder="Digite para buscar o estado"
@@ -1007,6 +1007,8 @@ function FormularioBase({
                           disabled={!selectedUf}
                           ajuda="Digite as letras e toque na cidade."
                         />
+                      </Stack>
+                      <Stack direction="row" gap="3" w="full">
                         <Field.Root
                           flex="1"
                           minW="0"
@@ -1045,6 +1047,7 @@ function FormularioBase({
                           </Select.Root>
                           {erroCampo("tipoSanguineo")}
                         </Field.Root>
+                        <Box flex="1" minW="0" />
                       </Stack>
                     </Stack>  
                   </Steps.Content>
@@ -1105,9 +1108,9 @@ function FormularioBase({
                         </Field.Root>
                       )}
 
-                      <Stack direction={{ base: "column", md: "row" }} gap="4" w="full">
+                      <Stack direction="row" gap="3" w="full" alignItems="flex-start">
                         <Field.Root
-                          flex="1"
+                          flex="1.4"
                           minW="0"
                           data-validation-field="responsavelNome"
                           invalid={Boolean(errosValidacao.responsavelNome)}
@@ -1145,9 +1148,10 @@ function FormularioBase({
                       </Stack>
                       
                     
-                      <Stack w="full">
+                      <Stack direction="row" gap="3" w="full" alignItems="flex-start">
                         <Field.Root
-                          w="full"
+                          flex="1"
+                          minW="0"
                           data-validation-field="whatsappContato"
                           invalid={Boolean(errosValidacao.whatsappContato)}
                         >
@@ -1160,12 +1164,13 @@ function FormularioBase({
                             onAccept={(valor) => atualizarCampo("whatsappContato", valor)}
                           />
                           <Text color="gray.600" fontSize="xs">
-                            Use este número para contato e para receber o convite. O acesso ao portal é feito pelo CPF do titular. Sem WhatsApp, a equipe fará o atendimento presencialmente.
+                            Para contato e convite. Acesso pelo CPF do titular.
                           </Text>
                           {erroCampo("whatsappContato")}
                         </Field.Root>
                         <Field.Root
-                          w="full"
+                          flex="1"
+                          minW="0"
                           data-validation-field="telefoneEmergencia"
                           invalid={Boolean(errosValidacao.telefoneEmergencia)}
                         >
@@ -1185,12 +1190,12 @@ function FormularioBase({
 
                   {/* Step 2 — Endereço */}
                   <Steps.Content index={2}>
-                    <Stack gap="4">
+                    <Stack gap="3">
                       <Stack
-                        direction={{ base: "column", sm: "row" }}
-                        gap="4"
+                        direction="row"
+                        gap="3"
                         w="full"
-                        alignItems={{ base: "stretch", sm: "flex-end" }}
+                        alignItems="flex-end"
                       >
                         <Field.Root
                           flex="1"
@@ -1242,7 +1247,7 @@ function FormularioBase({
                               handleBlur(formData.cep)
                             }
                           }}
-                          alignSelf={{ base: "flex-start", sm: "center" }}
+                          alignSelf="center" flexShrink="0" whiteSpace="nowrap" pb="2"
                         >
                           <Checkbox.HiddenInput />
                           <Checkbox.Control />
@@ -1251,16 +1256,16 @@ function FormularioBase({
                       </Stack>
 
                       {enderecoEncontrado && (
-                        <Text color="gray.600" fontSize="sm">
-                          Endereço localizado pelo CEP. Confira os dados e complete ou edite o que for necessário.
+                        <Text color="gray.600" fontSize="xs">
+                          Endereço localizado pelo CEP. Confira e complete o que faltar.
                         </Text>
                       )}
 
                       {(enderecoEncontrado || preencherEnderecoManual) && (
-                        <Stack gap="4">
-                          <Stack direction={{ base: "column", md: "row" }} gap="4" w="full">
+                        <Stack gap="3">
+                          <Stack direction="row" gap="3" w="full" alignItems="flex-start">
                             <Field.Root
-                              flex="1"
+                              flex="1.8"
                               minW="0"
                               data-validation-field="rua"
                               invalid={Boolean(errosValidacao.rua)}
@@ -1274,13 +1279,14 @@ function FormularioBase({
                               {erroCampo("rua")}
                             </Field.Root>
                             <Stack
-                              direction={{ base: "column", sm: "row" }}
-                              flexShrink="0"
+                              direction="column"
+                              flex="1"
+                              minW="0"
                               gap="2"
-                              alignItems="flex-start"
+                              alignItems="stretch"
                             >
                               <Box
-                                w="160px"
+                                w="full"
                                 flexShrink="0"
                                 data-validation-field="numero"
                               >
@@ -1325,7 +1331,7 @@ function FormularioBase({
                                   size="sm"
                                   flexShrink="0"
                                   whiteSpace="nowrap"
-                                  mt={{ base: "2", sm: "6" }}
+                                  mt="0"
                                   px="2"
                                   py="1"
                                   borderWidth="1px"
@@ -1341,6 +1347,8 @@ function FormularioBase({
                                 </Checkbox.Root>
                               )}
                             </Stack>
+                          </Stack>
+                          <Stack direction="row" gap="3" w="full" alignItems="flex-start">
                             <Field.Root
                               flex="1"
                               minW="0"
@@ -1355,10 +1363,8 @@ function FormularioBase({
                               />
                               {erroCampo("bairro")}
                             </Field.Root>
-                          </Stack>
-                          <Stack direction={{ base: "column", md: "row" }} gap="4" w="full">
                             <Field.Root
-                              flex="2"
+                              flex="1"
                               minW="0"
                               data-validation-field="cidade"
                               invalid={Boolean(errosValidacao.cidade)}
@@ -1371,6 +1377,8 @@ function FormularioBase({
                               />
                               {erroCampo("cidade")}
                             </Field.Root>
+                          </Stack>
+                          <Stack direction="row" gap="3" w="full" alignItems="flex-start">
                             <Field.Root
                               flex="1"
                               minW="0"
@@ -1385,8 +1393,8 @@ function FormularioBase({
                               />
                               {erroCampo("estado")}
                             </Field.Root>
-                            <Field.Root flex="2.5" minW="0">
-                              <Field.Label>Complemento ou referência (opcional)</Field.Label>
+                            <Field.Root flex="2.2" minW="0">
+                              <Field.Label>Complemento (opcional)</Field.Label>
                               <Input
                                 placeholder="Quadra/lote, bloco, casa dos fundos"
                                 value={formData.complemento}
@@ -1435,7 +1443,7 @@ function FormularioBase({
                       <Text fontSize="sm" color="gray.600">
                         Anexe os documentos necessários para a solicitação.
                       </Text>
-                      <Stack direction={{ base: "column", md: "row" }} align="stretch" gap="3">
+                      <Stack direction="row" align="stretch" gap="3">
                         <Box
                           flex="1"
                           minW="0"
