@@ -28,11 +28,16 @@ Deno.serve(async (request) => {
       .order("criado_em", { ascending: false })
       .limit(100);
   let { data: requests, error } = await consultarSolicitacoes(
-    "id, protocolo, tipo_carteirinha, status, criado_em, solicitante_user_id, whatsapp_contato, dados, entregue_em",
+    "id, protocolo, tipo_carteirinha, status, criado_em, solicitante_user_id, whatsapp_contato, dados, entregue_em, arquivada_em",
   );
   if (error && ["42703", "PGRST204"].includes(error.code || "")) {
-    // Banco ainda sem a migration do status "entregue": lista sem a
-    // data de entrega em vez de derrubar a fila.
+    // Banco ainda sem as migrations de "entregue"/arquivamento: lista
+    // sem essas datas em vez de derrubar a fila.
+    ({ data: requests, error } = await consultarSolicitacoes(
+      "id, protocolo, tipo_carteirinha, status, criado_em, solicitante_user_id, whatsapp_contato, dados, entregue_em",
+    ));
+  }
+  if (error && ["42703", "PGRST204"].includes(error.code || "")) {
     ({ data: requests, error } = await consultarSolicitacoes(
       "id, protocolo, tipo_carteirinha, status, criado_em, solicitante_user_id, whatsapp_contato, dados",
     ));
@@ -81,6 +86,26 @@ Deno.serve(async (request) => {
     }
   }
 
+  // Histórico da equipe (edições, arquivamento): quem, quando e campos.
+  // Sem a tabela (migration pendente), degrada para lista vazia.
+  const { data: historico, error: historicoError } = idsPedidos.length
+    ? await supabase
+      .from("solicitacoes_historico_equipe")
+      .select("solicitacao_id, acao, campos_alterados, responsavel_email, criado_em")
+      .in("solicitacao_id", idsPedidos)
+      .order("criado_em", { ascending: false })
+      .limit(300)
+    : { data: [], error: null };
+  if (historicoError) {
+    console.error("Falha ao listar histórico da equipe:", historicoError.code);
+  }
+  const historicoPorSolicitacao = new Map();
+  for (const registro of historico || []) {
+    const lista = historicoPorSolicitacao.get(registro.solicitacao_id) || [];
+    if (lista.length < 5) lista.push(registro);
+    historicoPorSolicitacao.set(registro.solicitacao_id, lista);
+  }
+
   const idsSolicitacoes = [
     ...new Set((vias || []).map((via) => via.solicitacao_id)),
   ];
@@ -111,6 +136,15 @@ Deno.serve(async (request) => {
       status: solicitacao.status,
       criadoEm: solicitacao.criado_em,
       entregueEm: solicitacao.entregue_em ?? null,
+      arquivadaEm: solicitacao.arquivada_em ?? null,
+      historicoEquipe: (historicoPorSolicitacao.get(solicitacao.id) || []).map(
+        (registro) => ({
+          acao: registro.acao,
+          camposAlterados: registro.campos_alterados || [],
+          responsavelEmail: registro.responsavel_email || "",
+          criadoEm: registro.criado_em,
+        }),
+      ),
       nome: typeof solicitacao.dados?.nome === "string"
         ? solicitacao.dados.nome
         : "",
@@ -153,6 +187,8 @@ Deno.serve(async (request) => {
           nome: texto("nome"),
           cpf: texto("cpf"),
           filiacao: texto("filiacao"),
+          filiacaoPai: texto("filiacaoPai"),
+          filiacaoMae: texto("filiacaoMae"),
           nascimento: texto("nascimento"),
           naturalidadeCidade: texto("naturalidadeCidade"),
           naturalidadeUf: texto("naturalidadeUf"),

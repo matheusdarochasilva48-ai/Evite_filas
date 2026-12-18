@@ -89,6 +89,29 @@ const filtrosStatus = [
   { value: "emitida", label: "Emitidas" },
   { value: "disponivel_para_retirada", label: "Disponíveis para retirada" },
   { value: "entregue", label: "Entregues" },
+  { value: "arquivadas", label: "Arquivadas" },
+]
+
+const camposEdicaoEquipe = [
+  ["nome", "Nome do titular"],
+  ["cpf", "CPF do titular"],
+  ["filiacaoPai", "Filiação (pai)"],
+  ["filiacaoMae", "Filiação (mãe)"],
+  ["nascimento", "Data de nascimento", "date"],
+  ["naturalidadeCidade", "Cidade de naturalidade"],
+  ["naturalidadeUf", "UF de naturalidade"],
+  ["tipoSanguineo", "Tipo sanguíneo"],
+  ["responsavelNome", "Nome do responsável"],
+  ["responsavelCpf", "CPF do responsável"],
+  ["whatsappContato", "WhatsApp do usuário ou responsável"],
+  ["telefoneEmergencia", "Telefone de emergência"],
+  ["cep", "CEP"],
+  ["rua", "Rua"],
+  ["numero", "Número"],
+  ["complemento", "Complemento"],
+  ["bairro", "Bairro"],
+  ["cidade", "Cidade"],
+  ["estado", "Estado"],
 ]
 
 async function erroDaFuncao(erro, fallback) {
@@ -129,6 +152,10 @@ function ConvitesEquipe() {
   const [resumoAberto, setResumoAberto] = useState(false)
   const [solicitacaoExclusao, setSolicitacaoExclusao] = useState(null)
   const [solicitacaoEntrega, setSolicitacaoEntrega] = useState(null)
+  const [solicitacaoArquivamento, setSolicitacaoArquivamento] = useState(null)
+  const [solicitacaoEdicao, setSolicitacaoEdicao] = useState(null)
+  const [dadosEdicao, setDadosEdicao] = useState({})
+  const [gerenciando, setGerenciando] = useState("")
   const [confirmacaoExclusao, setConfirmacaoExclusao] = useState("")
   const [erro, setErro] = useState("")
   const [aviso, setAviso] = useState("")
@@ -410,6 +437,79 @@ function ConvitesEquipe() {
     if (sucesso) setSolicitacaoAprovacao(null)
   }
 
+  const gerenciarSolicitacao = async (solicitacao, acao, dados = null) => {
+    if (!supabase || gerenciando) return false
+    setErro("")
+    setAviso("")
+    setGerenciando(`${acao}:${solicitacao.id}`)
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke(
+        "gerenciar-solicitacao-equipe",
+        { body: { solicitacaoId: solicitacao.id, acao, dados } },
+      )
+      if (invokeError) {
+        const mensagem = await erroDaFuncao(
+          invokeError,
+          "Não foi possível concluir a ação.",
+        )
+        if (/not found|não encontrad|404/i.test(mensagem)) {
+          throw new Error(
+            "Arquivar e editar pela equipe ainda não estão ativos no servidor. Eles passam a funcionar após aplicar a atualização do banco e publicar as funções no lançamento. Nada foi alterado nesta solicitação.",
+          )
+        }
+        throw new Error(mensagem)
+      }
+      setAviso(
+        acao === "arquivar"
+          ? `Solicitação ${solicitacao.protocolo} arquivada. Ela saiu da fila, mas histórico e documentos continuam guardados.`
+          : acao === "desarquivar"
+            ? `Solicitação ${solicitacao.protocolo} desarquivada e de volta à fila.`
+            : `Dados corrigidos e registrados${data?.camposAlterados?.length ? `: ${data.camposAlterados.join(", ")}` : ""}.`,
+      )
+      try {
+        await carregarSolicitacoes(supabase)
+      } catch (error) {
+        setErro(error.message || "Ação concluída, mas a lista não foi recarregada.")
+      }
+      return true
+    } catch (error) {
+      setErro(error.message || "Não foi possível concluir a ação.")
+      return false
+    } finally {
+      setGerenciando("")
+    }
+  }
+
+  const abrirEdicao = (solicitacao) => {
+    const dados = solicitacao.dadosFormulario || {}
+    setDadosEdicao({
+      nome: dados.nome || solicitacao.nome || "",
+      cpf: dados.cpf || "",
+      filiacaoPai: dados.filiacaoPai || "",
+      filiacaoMae: dados.filiacaoMae || "",
+      nascimento: dados.nascimento || "",
+      naturalidadeCidade: dados.naturalidadeCidade || "",
+      naturalidadeUf: dados.naturalidadeUf || "",
+      tipoSanguineo: dados.tipoSanguineo || "",
+      responsavelTipo: dados.responsavelTipo || "",
+      responsavelOutro: dados.responsavelOutro || "",
+      responsavelNome: dados.responsavelNome || "",
+      responsavelCpf: dados.responsavelCpf || "",
+      whatsappContato: solicitacao.whatsappContato || "",
+      telefoneEmergencia: dados.telefoneEmergencia || "",
+      cep: dados.cep || "",
+      rua: dados.rua || "",
+      numero: dados.numero || "",
+      semNumero: Boolean(dados.semNumero),
+      complemento: dados.complemento || "",
+      bairro: dados.bairro || "",
+      cidade: dados.cidade || "",
+      estado: dados.estado || "",
+      poloRetirada: solicitacao.poloRetirada || "",
+    })
+    setSolicitacaoEdicao(solicitacao)
+  }
+
   const pedirExclusao = (solicitacao) => {
     setConfirmacaoExclusao("")
     setSolicitacaoExclusao(solicitacao)
@@ -466,7 +566,10 @@ function ConvitesEquipe() {
   const termoBusca = normalizarBusca(busca)
   const digitosBusca = apenasDigitos(busca)
   const solicitacoesVisiveis = solicitacoes
-    .filter((solicitacao) => filtroStatus === "todas" || solicitacao.status === filtroStatus)
+    .filter((solicitacao) => filtroStatus === "arquivadas"
+      ? Boolean(solicitacao.arquivadaEm)
+      : !solicitacao.arquivadaEm &&
+        (filtroStatus === "todas" || solicitacao.status === filtroStatus))
     .filter((solicitacao) => filtroTipo === "todos" || solicitacao.tipoCarteirinha === filtroTipo)
     .filter((solicitacao) => filtroPolo === "todos" || solicitacao.poloRetirada === filtroPolo)
     .filter((solicitacao) => !termoBusca ||
@@ -485,9 +588,11 @@ function ConvitesEquipe() {
       return new Date(b.criadoEm) - new Date(a.criadoEm)
     })
 
-  const contar = (predicado) => solicitacoes.filter(predicado).length
+  const naFila = solicitacoes.filter((s) => !s.arquivadaEm)
+  const contar = (predicado) => naFila.filter(predicado).length
   const indicadores = [
-    { rotulo: "Total na fila", valor: solicitacoes.length },
+    { rotulo: "Total na fila", valor: naFila.length },
+    { rotulo: "Arquivadas", valor: solicitacoes.length - naFila.length },
     { rotulo: "CIPTEA", valor: contar((s) => s.tipoCarteirinha === "ciptea") },
     { rotulo: "Girassol", valor: contar((s) => s.tipoCarteirinha === "girassol") },
     ...POLOS_RETIRADA.map((polo) => ({
@@ -506,7 +611,7 @@ function ConvitesEquipe() {
   const exportarCsv = () => {
     const escapar = (valor) => `"${String(valor ?? "").replace(/"/g, '""')}"`
     const linhas = [
-      ["Nome", "Protocolo", "Tipo", "Status", "Polo de retirada", "Data da solicitação", "Entregue em", "Convite", "Acesso ao portal"],
+      ["Nome", "Protocolo", "Tipo", "Status", "Polo de retirada", "Data da solicitação", "Entregue em", "Arquivada em", "Convite", "Acesso ao portal"],
       ...solicitacoesVisiveis.map((solicitacao) => [
         solicitacao.nome || "",
         solicitacao.protocolo || "",
@@ -515,6 +620,7 @@ function ConvitesEquipe() {
         POLOS_RETIRADA.find((polo) => polo.value === solicitacao.poloRetirada)?.nomeCurto || "Não informado",
         formatarDataHora(solicitacao.criadoEm),
         solicitacao.entregueEm ? formatarDataHora(solicitacao.entregueEm) : "",
+        solicitacao.arquivadaEm ? formatarDataHora(solicitacao.arquivadaEm) : "",
         seloConvite(solicitacao).texto,
         solicitacao.vinculada ? "Ativado" : "Não ativado",
       ]),
@@ -530,7 +636,7 @@ function ConvitesEquipe() {
   }
 
 
-  const statusAberto = (s) => !["entregue", "recusada"].includes(s.status)
+  const statusAberto = (s) => !s.arquivadaEm && !["entregue", "recusada"].includes(s.status)
   const cpfDe = (s) => apenasDigitos(s.dadosFormulario?.cpf)
   // Mesma pessoa: CPF do titular quando a lista traz os dados do formulário;
   // sem CPF, nome igual + nascimento ou WhatsApp iguais.
@@ -666,6 +772,36 @@ function ConvitesEquipe() {
                 <Text color="gray.600">
                   Status: {rotulosStatus[solicitacao.status] || solicitacao.status}
                 </Text>
+                {solicitacao.arquivadaEm && (
+                  <Box
+                    borderWidth="1px"
+                    borderColor="gray.300"
+                    bg="gray.100"
+                    color="gray.800"
+                    borderRadius="full"
+                    px="2"
+                    py="0.5"
+                    alignSelf="flex-start"
+                  >
+                    <Text fontSize="xs" fontWeight="semibold">
+                      Arquivada em {formatarDataHora(solicitacao.arquivadaEm)} — fora da fila, histórico e documentos guardados
+                    </Text>
+                  </Box>
+                )}
+                {(solicitacao.historicoEquipe || []).slice(0, 3).map((registro, indice) => (
+                  <Text key={`${registro.criadoEm}-${indice}`} color="gray.600" fontSize="xs">
+                    {registro.acao === "edicao"
+                      ? "Editado"
+                      : registro.acao === "arquivamento"
+                        ? "Arquivado"
+                        : "Desarquivado"}
+                    {registro.responsavelEmail ? ` por ${registro.responsavelEmail}` : ""}
+                    {` em ${formatarDataHora(registro.criadoEm)}`}
+                    {registro.camposAlterados?.length
+                      ? ` — campos: ${registro.camposAlterados.join(", ")}`
+                      : ""}
+                  </Text>
+                ))}
                 {solicitacao.status === "entregue" && (
                   <Box
                     borderWidth="1px"
@@ -696,7 +832,7 @@ function ConvitesEquipe() {
                 >
                   {solicitacao.status === "recebida" ? "Analisar documentos" : "Ver documentos"}
                 </Button>
-                {!solicitacao.vinculada && (
+                {!solicitacao.arquivadaEm && !solicitacao.vinculada && (
                   <Button
                     colorPalette="blue"
                     onClick={() => gerarConvite(solicitacao)}
@@ -715,7 +851,7 @@ function ConvitesEquipe() {
                     </Link>
                   </Button>
                 )}
-                {solicitacao.tipoCarteirinha === "girassol" &&
+                {!solicitacao.arquivadaEm && solicitacao.tipoCarteirinha === "girassol" &&
                   ["aprovada", "emitida", "disponivel_para_retirada"].includes(solicitacao.status) && (
                     <Button
                       variant="outline"
@@ -725,7 +861,7 @@ function ConvitesEquipe() {
                       Editar CID(s) e condição
                     </Button>
                   )}
-                {(acoesPedido[solicitacao.status] || []).map((acao) => (
+                {(solicitacao.arquivadaEm ? [] : acoesPedido[solicitacao.status] || []).map((acao) => (
                   <Button
                     key={acao.status}
                     variant={acao.status === "recusada" ? "outline" : "surface"}
@@ -741,6 +877,22 @@ function ConvitesEquipe() {
                     {acao.label}
                   </Button>
                 ))}
+                <Button
+                  variant="outline"
+                  onClick={() => abrirEdicao(solicitacao)}
+                  disabled={excluindo === solicitacao.id || Boolean(gerenciando)}
+                >
+                  Editar dados
+                </Button>
+                <Button
+                  variant="outline"
+                  colorPalette={solicitacao.arquivadaEm ? "green" : "gray"}
+                  onClick={() => setSolicitacaoArquivamento(solicitacao)}
+                  loading={gerenciando === `${solicitacao.arquivadaEm ? "desarquivar" : "arquivar"}:${solicitacao.id}`}
+                  disabled={excluindo === solicitacao.id}
+                >
+                  {solicitacao.arquivadaEm ? "Desarquivar" : "Arquivar"}
+                </Button>
                 <Button
                   variant="outline"
                   colorPalette="red"
@@ -873,8 +1025,10 @@ function ConvitesEquipe() {
           <Flex gap="2" wrap={{ base: "nowrap", md: "wrap" }} overflowX={{ base: "auto", md: "visible" }} pb={{ base: "1", md: "0" }} maxW="100%" aria-label="Filtrar solicitações por status">
             {filtrosStatus.map((filtro) => {
               const quantidade = filtro.value === "todas"
-                ? solicitacoes.length
-                : solicitacoes.filter((solicitacao) => solicitacao.status === filtro.value).length
+                ? solicitacoes.filter((solicitacao) => !solicitacao.arquivadaEm).length
+                : filtro.value === "arquivadas"
+                  ? solicitacoes.filter((solicitacao) => solicitacao.arquivadaEm).length
+                  : solicitacoes.filter((solicitacao) => !solicitacao.arquivadaEm && solicitacao.status === filtro.value).length
               return (
                 <Button
                   key={filtro.value}
@@ -1330,7 +1484,8 @@ function ConvitesEquipe() {
                       <strong>{solicitacaoExclusao?.nome || "solicitante"}</strong> será
                       excluída junto com o laudo, a foto, os convites e as segundas vias
                       relacionados. A conta de acesso do solicitante não será apagada.
-                      Esta ação não pode ser desfeita.
+                      Esta ação não pode ser desfeita. Se for só para tirar da fila,
+                      cancele e use Arquivar: histórico e documentos continuam guardados.
                     </Text>
                     <Field.Root>
                       <Field.Label>
@@ -1363,6 +1518,202 @@ function ConvitesEquipe() {
                     onClick={() => excluirSolicitacao(solicitacaoExclusao)}
                   >
                     Excluir permanentemente
+                  </Button>
+                </Dialog.Footer>
+              </Dialog.Content>
+            </Dialog.Positioner>
+          </Portal>
+        </Dialog.Root>
+
+
+        <Dialog.Root
+          open={Boolean(solicitacaoArquivamento)}
+          onOpenChange={(details) => {
+            if (!details.open && !gerenciando) setSolicitacaoArquivamento(null)
+          }}
+        >
+          <Portal>
+            <Dialog.Backdrop />
+            <Dialog.Positioner>
+              <Dialog.Content mx="4" maxW="lg">
+                <Dialog.Header>
+                  <Dialog.Title>
+                    {solicitacaoArquivamento?.arquivadaEm
+                      ? "Desarquivar solicitação?"
+                      : "Arquivar solicitação?"}
+                  </Dialog.Title>
+                </Dialog.Header>
+                <Dialog.Body>
+                  <Text>
+                    {solicitacaoArquivamento?.arquivadaEm ? (
+                      <>
+                        A solicitação <strong>{solicitacaoArquivamento?.protocolo}</strong> de{" "}
+                        <strong>{solicitacaoArquivamento?.nome || "solicitante"}</strong> volta
+                        para a fila, no mesmo status em que estava.
+                      </>
+                    ) : (
+                      <>
+                        A solicitação <strong>{solicitacaoArquivamento?.protocolo}</strong> de{" "}
+                        <strong>{solicitacaoArquivamento?.nome || "solicitante"}</strong> sai da
+                        fila do dia a dia, mas o histórico, o laudo e a foto continuam
+                        guardados. Ela fica no filtro Arquivadas e pode ser desarquivada
+                        quando precisar. Nada é apagado.
+                      </>
+                    )}
+                  </Text>
+                </Dialog.Body>
+                <Dialog.Footer>
+                  <Button
+                    variant="outline"
+                    disabled={Boolean(gerenciando)}
+                    onClick={() => setSolicitacaoArquivamento(null)}
+                  >
+                    Cancelar
+                  </Button>
+                  <Button
+                    colorPalette={solicitacaoArquivamento?.arquivadaEm ? "green" : "gray"}
+                    loading={Boolean(gerenciando)}
+                    onClick={async () => {
+                      const sucesso = await gerenciarSolicitacao(
+                        solicitacaoArquivamento,
+                        solicitacaoArquivamento.arquivadaEm ? "desarquivar" : "arquivar",
+                      )
+                      if (sucesso) setSolicitacaoArquivamento(null)
+                    }}
+                  >
+                    {solicitacaoArquivamento?.arquivadaEm ? "Desarquivar" : "Arquivar"}
+                  </Button>
+                </Dialog.Footer>
+              </Dialog.Content>
+            </Dialog.Positioner>
+          </Portal>
+        </Dialog.Root>
+
+        <Dialog.Root
+          open={Boolean(solicitacaoEdicao)}
+          onOpenChange={(details) => {
+            if (!details.open && !gerenciando) setSolicitacaoEdicao(null)
+          }}
+        >
+          <Portal>
+            <Dialog.Backdrop />
+            <Dialog.Positioner>
+              <Dialog.Content mx="4" maxW="3xl" maxH="90vh">
+                <Dialog.Header>
+                  <Stack gap="1">
+                    <Dialog.Title>Editar dados da solicitação</Dialog.Title>
+                    <Text color="gray.600" fontSize="sm">
+                      Protocolo {solicitacaoEdicao?.protocolo}. Corrija só o que a pessoa
+                      errou, sem ela precisar refazer tudo. Ao salvar, fica registrado
+                      quem editou, quando e quais campos mudaram.
+                    </Text>
+                  </Stack>
+                </Dialog.Header>
+                <Dialog.Body overflowY="auto">
+                  <Flex gap="3" wrap="wrap">
+                    {camposEdicaoEquipe.map(([campo, rotulo, tipo]) => (
+                      <Field.Root
+                        key={campo}
+                        flex={{ base: "1 1 100%", md: "1 1 calc(50% - 6px)" }}
+                        minW="0"
+                      >
+                        <Field.Label>{rotulo}</Field.Label>
+                        <Input
+                          type={tipo || "text"}
+                          value={dadosEdicao[campo] || ""}
+                          disabled={campo === "numero" && dadosEdicao.semNumero}
+                          onChange={(event) => setDadosEdicao((atuais) => ({
+                            ...atuais,
+                            [campo]: event.target.value,
+                          }))}
+                        />
+                      </Field.Root>
+                    ))}
+                    <Field.Root flex={{ base: "1 1 100%", md: "1 1 calc(50% - 6px)" }} minW="0">
+                      <Field.Label>Vínculo do responsável</Field.Label>
+                      <NativeSelect.Root>
+                        <NativeSelect.Field
+                          value={dadosEdicao.responsavelTipo || ""}
+                          onChange={(event) => setDadosEdicao((atuais) => ({
+                            ...atuais,
+                            responsavelTipo: event.target.value,
+                          }))}
+                        >
+                          <option value="">Selecione</option>
+                          <option value="Pai">Pai</option>
+                          <option value="Mãe">Mãe</option>
+                          <option value="Outro">Outro</option>
+                        </NativeSelect.Field>
+                        <NativeSelect.Indicator />
+                      </NativeSelect.Root>
+                    </Field.Root>
+                    {dadosEdicao.responsavelTipo === "Outro" && (
+                      <Field.Root flex={{ base: "1 1 100%", md: "1 1 calc(50% - 6px)" }} minW="0">
+                        <Field.Label>Qual é o vínculo?</Field.Label>
+                        <Input
+                          value={dadosEdicao.responsavelOutro || ""}
+                          onChange={(event) => setDadosEdicao((atuais) => ({
+                            ...atuais,
+                            responsavelOutro: event.target.value,
+                          }))}
+                        />
+                      </Field.Root>
+                    )}
+                    <Field.Root flex={{ base: "1 1 100%", md: "1 1 calc(50% - 6px)" }} minW="0">
+                      <Field.Label>Polo de retirada</Field.Label>
+                      <NativeSelect.Root>
+                        <NativeSelect.Field
+                          value={dadosEdicao.poloRetirada || ""}
+                          onChange={(event) => setDadosEdicao((atuais) => ({
+                            ...atuais,
+                            poloRetirada: event.target.value,
+                          }))}
+                        >
+                          <option value="">Selecione</option>
+                          {POLOS_RETIRADA.map((polo) => (
+                            <option key={polo.value} value={polo.value}>
+                              {polo.nomeCurto}
+                            </option>
+                          ))}
+                        </NativeSelect.Field>
+                        <NativeSelect.Indicator />
+                      </NativeSelect.Root>
+                    </Field.Root>
+                    <Checkbox.Root
+                      checked={Boolean(dadosEdicao.semNumero)}
+                      onCheckedChange={(detalhes) => setDadosEdicao((atuais) => ({
+                        ...atuais,
+                        semNumero: Boolean(detalhes.checked),
+                        numero: detalhes.checked ? "" : atuais.numero,
+                      }))}
+                    >
+                      <Checkbox.HiddenInput />
+                      <Checkbox.Control />
+                      <Checkbox.Label>Endereço sem número</Checkbox.Label>
+                    </Checkbox.Root>
+                  </Flex>
+                </Dialog.Body>
+                <Dialog.Footer>
+                  <Button
+                    variant="outline"
+                    disabled={Boolean(gerenciando)}
+                    onClick={() => setSolicitacaoEdicao(null)}
+                  >
+                    Cancelar
+                  </Button>
+                  <Button
+                    colorPalette="blue"
+                    loading={gerenciando === `editar:${solicitacaoEdicao?.id}`}
+                    onClick={async () => {
+                      const sucesso = await gerenciarSolicitacao(
+                        solicitacaoEdicao,
+                        "editar",
+                        dadosEdicao,
+                      )
+                      if (sucesso) setSolicitacaoEdicao(null)
+                    }}
+                  >
+                    Salvar correção
                   </Button>
                 </Dialog.Footer>
               </Dialog.Content>
