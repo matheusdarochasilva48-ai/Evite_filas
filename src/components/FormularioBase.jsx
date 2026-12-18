@@ -387,7 +387,11 @@ function FormularioBase({
       }
       return proximo
     })
-    if (novasFiliacoes.some((f) => f.nome.trim())) limparErrosValidacao("filiacao")
+    if (novasFiliacoes.every((f) => ["Pai", "Mãe"].includes(f.vinculo) && f.nome.trim())) {
+      setErrosValidacao((errosAtuais) => Object.fromEntries(
+        Object.entries(errosAtuais).filter(([campo]) => !campo.startsWith("filiacao")),
+      ))
+    }
   }
 
   const atualizarCampo = (campo, valor) => {
@@ -458,9 +462,23 @@ function FormularioBase({
     if (!normalizarCpf(formData.cpf)) {
       adicionarProblema("cpf", 0, "Informe um CPF válido do titular.")
     }
-    if (!formData.filiacoes.some((f) => f.nome.trim())) {
-      adicionarProblema("filiacao", 0, "Informe ao menos um nome de filiação.")
-    }
+    formData.filiacoes.forEach((filiacao, indice) => {
+      const rotulo = indice === 2 ? "da multiparentalidade" : `da filiação ${indice + 1}`
+      if (!["Pai", "Mãe"].includes(filiacao.vinculo)) {
+        adicionarProblema(
+          `filiacaoVinculo${indice}`,
+          0,
+          `Selecione Pai ou Mãe ${rotulo}.`,
+        )
+      }
+      if (!filiacao.nome.trim()) {
+        adicionarProblema(
+          `filiacaoNome${indice}`,
+          0,
+          `Informe o nome completo ${rotulo}.`,
+        )
+      }
+    })
     if (!formData.nascimento) {
       adicionarProblema("nascimento", 0, "Informe a data de nascimento.")
     } else {
@@ -995,10 +1013,12 @@ function FormularioBase({
                       <Stack gap="3" w="full" data-validation-field="filiacao">
                         {formData.filiacoes.map((filiacao, indice) => (
                           <Stack key={indice} direction={{ base: "column", sm: "row" }} gap="3" w="full" alignItems={{ base: "stretch", sm: "flex-end" }}>
-                            <Field.Root w={{ base: "full", sm: "180px" }} flexShrink="0">
+                            <Field.Root w={{ base: "full", sm: "180px" }} flexShrink="0" data-validation-field={`filiacaoVinculo${indice}`} invalid={Boolean(errosValidacao[`filiacaoVinculo${indice}`])}>
                               <Field.Label>{indice === 0 ? "Filiação" : indice === 2 ? "Multiparentalidade (terceira filiação)" : `Filiação ${indice + 1}`}</Field.Label>
                               <NativeSelect.Root>
                                 <NativeSelect.Field
+                                  required
+                                  aria-required="true"
                                   value={filiacao.vinculo}
                                   onChange={(event) => atualizarFiliacoes(formData.filiacoes.map((f, i) => i === indice ? { ...f, vinculo: event.target.value } : f))}
                                 >
@@ -1008,14 +1028,18 @@ function FormularioBase({
                                 </NativeSelect.Field>
                                 <NativeSelect.Indicator />
                               </NativeSelect.Root>
+                              {erroCampo(`filiacaoVinculo${indice}`)}
                             </Field.Root>
-                            <Field.Root flex="1" minW="0">
+                            <Field.Root flex="1" minW="0" data-validation-field={`filiacaoNome${indice}`} invalid={Boolean(errosValidacao[`filiacaoNome${indice}`])}>
                               <Field.Label>Nome completo da filiação</Field.Label>
                               <Input
+                                required
+                                aria-required="true"
                                 value={filiacao.nome}
                                 onChange={(event) => atualizarFiliacoes(formData.filiacoes.map((f, i) => i === indice ? { ...f, nome: event.target.value } : f))}
                                 placeholder="Nome completo"
                               />
+                              {erroCampo(`filiacaoNome${indice}`)}
                             </Field.Root>
                             {formData.filiacoes.length > 1 && (
                               <Button size="sm" variant="ghost" colorPalette="red"
@@ -1041,7 +1065,7 @@ function FormularioBase({
                           </Stack>
                         )}
                         <Text fontSize="xs" color="gray.600">
-                          Informe ao menos um nome de filiação. Use o + para incluir outra (até 3).
+                          Selecione Pai ou Mãe e informe o nome de cada filiação. Use o + para incluir outra (até 3).
                         </Text>
                         {erroCampo("filiacao")}
                       </Stack>
