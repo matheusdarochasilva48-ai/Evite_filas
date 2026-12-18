@@ -16,6 +16,13 @@ import { normalizarTelefoneBrasil } from "../lib/telefone"
 import { POLOS_RETIRADA } from "../lib/polosRetirada"
 import { getSupabaseClient } from "../lib/supabase"
 import { pedirConviteWhatsApp } from "../lib/contatoEquipe"
+import {
+  apagarDadosResponsavel,
+  consumirRepetirDadosResponsavel,
+  lerDadosResponsavel,
+  salvarDadosResponsavel,
+  VALIDADE_DADOS_RESPONSAVEL_DIAS,
+} from "../lib/dadosResponsavel"
 import { normalizarCpf } from "../../supabase/functions/_shared/cpf.ts"
 
 const items = [
@@ -220,16 +227,21 @@ function FormularioBase({
 }) {
   const navigate = useNavigate()
   const [rascunhoInicial] = useState(() => lerRascunho(tipoCarteirinha))
-  const [rascunhoRestaurado, setRascunhoRestaurado] = useState(Boolean(rascunhoInicial))
+  const [dadosResponsavelSalvos, setDadosResponsavelSalvos] = useState(() => lerDadosResponsavel())
+  const [repetirResponsavelInicial] = useState(() => consumirRepetirDadosResponsavel())
+  const aplicarResponsavelInicial = repetirResponsavelInicial && dadosResponsavelSalvos
+  const [dadosResponsavelAplicados, setDadosResponsavelAplicados] = useState(Boolean(aplicarResponsavelInicial))
+  const [avisoDadosResponsavel, setAvisoDadosResponsavel] = useState("")
+  const [rascunhoRestaurado, setRascunhoRestaurado] = useState(Boolean(rascunhoInicial && !aplicarResponsavelInicial))
   const [secaoAberta, setSecaoAberta] = useState("")
   const [conferenciaDadosAbertos, setConferenciaDadosAbertos] = useState(false)
-  const [responsavelNomeManual, setResponsavelNomeManual] = useState(false)
-  const [activeStep, setActiveStep] = useState(rascunhoInicial?.activeStep || 0)
+  const [responsavelNomeManual, setResponsavelNomeManual] = useState(Boolean(aplicarResponsavelInicial))
+  const [activeStep, setActiveStep] = useState(aplicarResponsavelInicial ? 0 : rascunhoInicial?.activeStep || 0)
   const [errosValidacao, setErrosValidacao] = useState({})
   const [campoParaFocar, setCampoParaFocar] = useState("")
-  const [declaracao, setDeclaracao] = useState(rascunhoInicial?.declaracao || false)
-  const [enderecoEncontrado, setEnderecoEncontrado] = useState(rascunhoInicial?.enderecoEncontrado || false)
-  const [preencherEnderecoManual, setPreencherEnderecoManual] = useState(rascunhoInicial?.preencherEnderecoManual || false)
+  const [declaracao, setDeclaracao] = useState(aplicarResponsavelInicial ? false : rascunhoInicial?.declaracao || false)
+  const [enderecoEncontrado, setEnderecoEncontrado] = useState(aplicarResponsavelInicial ? dadosResponsavelSalvos.enderecoEncontrado : rascunhoInicial?.enderecoEncontrado || false)
+  const [preencherEnderecoManual, setPreencherEnderecoManual] = useState(aplicarResponsavelInicial ? dadosResponsavelSalvos.preencherEnderecoManual : rascunhoInicial?.preencherEnderecoManual || false)
   const [erroCep, setErroCep] = useState("")
   const [erroEnvio, setErroEnvio] = useState("")
   const [enviandoSolicitacao, setEnviandoSolicitacao] = useState(false)
@@ -245,9 +257,13 @@ function FormularioBase({
   const fotoPreviewUrlRef = useRef("")
   const fotoGaleriaInputRef = useRef(null)
   const fotoCameraInputRef = useRef(null)
-  const [ajusteFoto, setAjusteFoto] = useState(rascunhoInicial?.ajusteFoto || { x: 50, y: 50, zoom: 1 })
+  const [ajusteFoto, setAjusteFoto] = useState(aplicarResponsavelInicial ? { x: 50, y: 50, zoom: 1 } : rascunhoInicial?.ajusteFoto || { x: 50, y: 50, zoom: 1 })
   const [avisoConfirmado, setAvisoConfirmado] = useState(false)
-  const [formData, setFormData] = useState(rascunhoInicial?.formData || formularioVazio)
+  const [formData, setFormData] = useState(
+    aplicarResponsavelInicial
+      ? { ...formularioVazio, filiacoes: [{ vinculo: "", nome: "" }], ...dadosResponsavelSalvos.dados }
+      : rascunhoInicial?.formData || formularioVazio,
+  )
   const [cpfExistente, setCpfExistente] = useState(null)
   const [avisoConvite, setAvisoConvite] = useState("")
 
@@ -342,6 +358,38 @@ function FormularioBase({
     atualizarFotoSelecionada({ acceptedFiles: [] })
     setArquivosSelecionados({ laudo: null, foto: null })
     setDocumentosSelecionados({ laudo: false, foto: false })
+  }
+
+  const usarDadosResponsavelSalvos = () => {
+    if (!dadosResponsavelSalvos) return
+    setFormData({
+      ...formularioVazio,
+      filiacoes: [{ vinculo: "", nome: "" }],
+      ...dadosResponsavelSalvos.dados,
+    })
+    setActiveStep(0)
+    setDeclaracao(false)
+    setEnderecoEncontrado(dadosResponsavelSalvos.enderecoEncontrado)
+    setPreencherEnderecoManual(dadosResponsavelSalvos.preencherEnderecoManual)
+    setErroCep("")
+    setErrosValidacao({})
+    setRascunhoRestaurado(false)
+    setResponsavelNomeManual(true)
+    setDadosResponsavelAplicados(true)
+    setAvisoDadosResponsavel("")
+    setAjusteFoto({ x: 50, y: 50, zoom: 1 })
+    setSelectedUf("")
+    setCities([])
+    atualizarFotoSelecionada({ acceptedFiles: [] })
+    setArquivosSelecionados({ laudo: null, foto: null })
+    setDocumentosSelecionados({ laudo: false, foto: false })
+  }
+
+  const apagarDadosResponsavelSalvos = () => {
+    apagarDadosResponsavel()
+    setDadosResponsavelSalvos(null)
+    setDadosResponsavelAplicados(false)
+    setAvisoDadosResponsavel("Dados do responsável apagados deste aparelho. O que já está preenchido nesta tela não foi alterado.")
   }
 
   useEffect(() => {
@@ -609,6 +657,7 @@ function FormularioBase({
         status: solicitacao.status,
       }
       sessionStorage.setItem("ultimaSolicitacao", JSON.stringify(resumoSolicitacao))
+      salvarDadosResponsavel(formData, { preencherEnderecoManual, enderecoEncontrado })
       localStorage.removeItem("ultimaSolicitacao")
       localStorage.removeItem(CHAVE_RASCUNHO(tipoCarteirinha))
       navigate("/carteirinhaGerada")
@@ -624,7 +673,7 @@ function FormularioBase({
   }
   const [ufs, setUfs] = useState([])
   const [cities, setCities] = useState([])
-  const [selectedUf, setSelectedUf] = useState(rascunhoInicial?.formData.naturalidadeUf || "")
+  const [selectedUf, setSelectedUf] = useState(aplicarResponsavelInicial ? "" : rascunhoInicial?.formData.naturalidadeUf || "")
 
   const handleBlur = async (valor) => {
     try {
@@ -900,6 +949,29 @@ function FormularioBase({
                         Limpar rascunho
                       </Button>
                     </Flex>
+                  </Box>
+                )}
+                {(dadosResponsavelSalvos || avisoDadosResponsavel) && (
+                  <Box borderWidth="1px" borderColor="green.300" bg="green.50" borderRadius="md" p="3" mb="3" role="status">
+                    <Stack gap="2">
+                      <Text fontSize="sm" color="green.900">
+                        {avisoDadosResponsavel || (dadosResponsavelAplicados
+                          ? `Dados do responsável e endereço repetidos da solicitação anterior. Confira tudo. Eles ficam salvos neste aparelho por até ${VALIDADE_DADOS_RESPONSAVEL_DIAS} dias; os dados da criança, filiação, foto e laudo começam limpos.`
+                          : `Há dados do responsável e endereço salvos neste aparelho por até ${VALIDADE_DADOS_RESPONSAVEL_DIAS} dias. Ao usar, esta tela começa uma nova solicitação: dados da criança, filiação, foto e laudo ficam limpos.`)}
+                      </Text>
+                      {dadosResponsavelSalvos && (
+                        <Flex gap="2" wrap="wrap">
+                          {!dadosResponsavelAplicados && (
+                            <Button size="sm" colorPalette="green" onClick={usarDadosResponsavelSalvos}>
+                              Fazer outra com os dados salvos do responsável
+                            </Button>
+                          )}
+                          <Button size="sm" variant="outline" colorPalette="red" onClick={apagarDadosResponsavelSalvos}>
+                            Apagar dados salvos deste aparelho
+                          </Button>
+                        </Flex>
+                      )}
+                    </Stack>
                   </Box>
                 )}
                 <Flex w="full" justifyContent="center" mb="2" order="0">
