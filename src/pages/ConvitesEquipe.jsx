@@ -489,7 +489,7 @@ function ConvitesEquipe() {
     { rotulo: "CIPTEA", valor: contar((s) => s.tipoCarteirinha === "ciptea") },
     { rotulo: "Girassol", valor: contar((s) => s.tipoCarteirinha === "girassol") },
     ...POLOS_RETIRADA.map((polo) => ({
-      rotulo: polo.label.split(" — ")[0],
+      rotulo: polo.nomeCurto,
       valor: contar((s) => s.poloRetirada === polo.value),
     })),
     { rotulo: "Disponíveis p/ retirada", valor: contar((s) => s.status === "disponivel_para_retirada") },
@@ -510,7 +510,7 @@ function ConvitesEquipe() {
         solicitacao.protocolo || "",
         rotulosTipo[solicitacao.tipoCarteirinha] || solicitacao.tipoCarteirinha || "",
         rotulosStatus[solicitacao.status] || solicitacao.status || "",
-        (POLOS_RETIRADA.find((polo) => polo.value === solicitacao.poloRetirada)?.label || "Não informado").split(" — ")[0],
+        (POLOS_RETIRADA.find((polo) => polo.value === solicitacao.poloRetirada)?.nomeCurto || "Não informado",
         formatarDataHora(solicitacao.criadoEm),
         solicitacao.entregueEm ? formatarDataHora(solicitacao.entregueEm) : "",
         seloConvite(solicitacao).texto,
@@ -712,7 +712,7 @@ function ConvitesEquipe() {
                   <option value="todos">Todos os polos</option>
                   {POLOS_RETIRADA.map((polo) => (
                     <option key={polo.value} value={polo.value}>
-                      {polo.label.split(" — ")[0]}
+                      {polo.nomeCurto}
                     </option>
                   ))}
                 </NativeSelect.Field>

@@ -1,14 +1,17 @@
 export const POLOS_RETIRADA = [
   {
     value: "polo-1",
-    label: "Polo 1 — Rua Alcebiades Alves de Aguiar (antiga CEDAE), Engenheiro Pedreira, Japeri - RJ, CEP 26453-350",
+    nomeCurto: "Eng. Pedreira — antiga CEDAE",
+    label: "Eng. Pedreira (antiga CEDAE) — Rua Alcebiades Alves de Aguiar, Engenheiro Pedreira, Japeri - RJ, CEP 26453-350",
   },
   {
     value: "polo-2",
-    label: "Polo 2 — Avenida Rui Barbosa, Av. Sr. do Bonfim, s/n (ao lado da Defesa Civil), Engenheiro Pedreira, Japeri - RJ, CEP 26423-310",
+    nomeCurto: "Eng. Pedreira — Defesa Civil",
+    label: "Eng. Pedreira (ao lado da Defesa Civil) — Avenida Rui Barbosa, Av. Sr. do Bonfim, s/n, Engenheiro Pedreira, Japeri - RJ, CEP 26423-310",
   },
   {
     value: "polo-3",
-    label: "Polo 3 — Centro de Japeri, Japeri - RJ, no Navir, ao lado do CRAS",
+    nomeCurto: "Centro — Navir/CRAS",
+    label: "Centro de Japeri (Navir, ao lado do CRAS) — Centro de Japeri, Japeri - RJ",
   },
 ]
