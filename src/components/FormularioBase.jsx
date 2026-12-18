@@ -917,16 +917,15 @@ function FormularioBase({
                         {formData.filiacoes.map((filiacao, indice) => (
                           <Stack key={indice} direction={{ base: "column", sm: "row" }} gap="3" w="full" alignItems={{ base: "stretch", sm: "flex-end" }}>
                             <Field.Root w={{ base: "full", sm: "180px" }} flexShrink="0">
-                              <Field.Label>{indice === 0 ? "Filiação" : `Filiação ${indice + 1}`}</Field.Label>
+                              <Field.Label>{indice === 0 ? "Filiação" : indice === 2 ? "Multiparentalidade (terceira filiação)" : `Filiação ${indice + 1}`}</Field.Label>
                               <NativeSelect.Root>
                                 <NativeSelect.Field
                                   value={filiacao.vinculo}
                                   onChange={(event) => atualizarFiliacoes(formData.filiacoes.map((f, i) => i === indice ? { ...f, vinculo: event.target.value } : f))}
                                 >
-                                  <option value="">Pai, mãe ou outro</option>
+                                  <option value="">Pai ou mãe</option>
                                   <option value="Pai">Pai</option>
                                   <option value="Mãe">Mãe</option>
-                                  <option value="Outro">Outro</option>
                                 </NativeSelect.Field>
                                 <NativeSelect.Indicator />
                               </NativeSelect.Root>
@@ -948,10 +947,19 @@ function FormularioBase({
                           </Stack>
                         ))}
                         {formData.filiacoes.length < 3 && (
-                          <Button size="sm" variant="outline" alignSelf="flex-start"
-                            onClick={() => atualizarFiliacoes([...formData.filiacoes, { vinculo: "", nome: "" }])}>
-                            + Incluir outra filiação
-                          </Button>
+                          <Stack gap="1" alignSelf="flex-start">
+                            <Button size="sm" variant="outline"
+                              onClick={() => atualizarFiliacoes([...formData.filiacoes, { vinculo: "", nome: "" }])}>
+                              {formData.filiacoes.length === 2
+                                ? "+ Multiparentalidade (terceira filiação)"
+                                : "+ Incluir outra filiação"}
+                            </Button>
+                            {formData.filiacoes.length === 2 && (
+                              <Text fontSize="xs" color="gray.600">
+                                Para quem tem mais de dois pais/mães no registro.
+                              </Text>
+                            )}
+                          </Stack>
                         )}
                         <Field.Root flex="1" minW="0" data-validation-field="nascimento" invalid={Boolean(errosValidacao.nascimento)}>
                           <Field.Label>Data de nascimento</Field.Label>
