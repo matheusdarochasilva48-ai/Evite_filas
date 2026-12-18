@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
-import { Button, Card, Flex, Field, Input, Stack, Text } from "@chakra-ui/react"
+import { Box, Button, Card, Flex, Field, Input, Stack, Text } from "@chakra-ui/react"
+import BarraTopo from "../components/BarraTopo"
 import { PasswordInput } from "@/components/ui/password-input"
 import { getSupabaseClient } from "../lib/supabase"
 import { normalizarTelefoneBrasil } from "../lib/telefone"
@@ -142,15 +143,15 @@ function AtivarConta() {
   }
 
   return (
-    <Flex
-      w="full"
-      minW="0"
-      minH="100vh"
-      justifyContent="center"
-      alignItems="center"
-      bg="gray.100"
-      p="4"
-    >
+    <Box bg="gray.100" minH="100vh">
+      <BarraTopo />
+      <Flex
+        w="full"
+        minW="0"
+        justifyContent="center"
+        alignItems="center"
+        p="4"
+      >
       <Card.Root size="lg" maxW="md" w="full">
         <Card.Header>
           <Card.Title>Ativar acesso ao portal</Card.Title>
@@ -210,16 +211,22 @@ function AtivarConta() {
             </Stack>
           </Card.Body>
           <Card.Footer justifyContent="space-between" flexWrap="wrap">
-            <Button asChild variant="outline">
-              <Link to="/login">Voltar ao login</Link>
-            </Button>
+            <Flex gap="2" wrap="wrap">
+              <Button asChild variant="outline">
+                <Link to="/">← Voltar</Link>
+              </Button>
+              <Button asChild variant="outline">
+                <Link to="/login">Voltar ao login</Link>
+              </Button>
+            </Flex>
             <Button type="submit" colorPalette="blue" loading={ativando}>
               Ativar conta
             </Button>
           </Card.Footer>
         </form>
       </Card.Root>
-    </Flex>
+      </Flex>
+    </Box>
   )
 }
 

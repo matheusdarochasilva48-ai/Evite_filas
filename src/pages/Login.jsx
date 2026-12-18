@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
-import { Button, Card, Flex, Field, Input, Stack, Text } from "@chakra-ui/react"
+import { Box, Button, Card, Flex, Field, Input, Stack, Text } from "@chakra-ui/react"
+import BarraTopo from "../components/BarraTopo"
 import { IMaskInput } from "react-imask"
 import { PasswordInput } from "@/components/ui/password-input"
 import { getSupabaseClient } from "../lib/supabase"
@@ -115,15 +116,15 @@ function Login() {
   }
 
   return (
-    <Flex
-      w="full"
-      minW="0"
-      minH="100vh"
-      justifyContent="center"
-      alignItems="center"
-      bg="gray.100"
-      p="4"
-    >
+    <Box bg="gray.100" minH="100vh">
+      <BarraTopo />
+      <Flex
+        w="full"
+        minW="0"
+        justifyContent="center"
+        alignItems="center"
+        p="4"
+      >
       <Card.Root size="lg" maxW="md" w="full">
         <Card.Header>
           <Card.Title>Acessar o portal</Card.Title>
@@ -201,7 +202,10 @@ function Login() {
               {erro && <Text color="red.600" role="alert">{erro}</Text>}
             </Stack>
           </Card.Body>
-          <Card.Footer justifyContent="space-between" flexWrap="wrap">
+          <Card.Footer justifyContent="space-between" flexWrap="wrap" gap="2">
+            <Button asChild variant="outline">
+              <Link to="/">← Voltar</Link>
+            </Button>
             {tipoAcesso === "solicitante" && (
               <Button asChild variant="outline">
                 <Link to="/ativar">Ativar convite</Link>
@@ -213,7 +217,8 @@ function Login() {
           </Card.Footer>
         </form>
       </Card.Root>
-    </Flex>
+      </Flex>
+    </Box>
   )
 }
 

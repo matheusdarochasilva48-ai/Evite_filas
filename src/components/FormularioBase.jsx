@@ -673,6 +673,9 @@ function FormularioBase({
               </Stack>
             </Dialog.Body>
             <Dialog.Footer>
+              <Button asChild variant="outline">
+                <Link to="/">← Voltar</Link>
+              </Button>
               <Button
                 colorPalette="blue"
                 disabled={!avisoConfirmado}
