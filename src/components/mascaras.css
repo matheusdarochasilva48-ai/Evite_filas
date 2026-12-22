@@ -39,10 +39,11 @@ width: 100%;
 .prototipo-rotulo-flutuante .chakra-field__root {
   position: relative;
 }
-.prototipo-rotulo-flutuante .chakra-field__label {
+.prototipo-rotulo-flutuante .chakra-field__label,
+.prototipo-rotulo-flutuante .chakra-select__label {
   position: absolute;
   left: 0.75rem;
-  top: 0.65rem;
+  top: 0.55rem;
   z-index: 1;
   margin: 0;
   padding: 0 0.25rem;
@@ -57,14 +58,24 @@ width: 100%;
 .prototipo-rotulo-flutuante .chakra-field__root:focus-within .chakra-field__label,
 .prototipo-rotulo-flutuante .chakra-field__root:has(input:not(:placeholder-shown)) .chakra-field__label,
 .prototipo-rotulo-flutuante .chakra-field__root:has(select) .chakra-field__label {
-  transform: translateY(-1.05rem) scale(0.78);
+  transform: translateY(-0.95rem) scale(0.78);
   color: #2563eb;
   font-weight: 600;
 }
 .prototipo-rotulo-flutuante input,
-.prototipo-rotulo-flutuante select {
-  min-height: 3.25rem;
-  padding-top: 0.9rem;
+.prototipo-rotulo-flutuante select,
+.prototipo-rotulo-flutuante .chakra-select__trigger {
+  min-height: 2.85rem;
+  height: 2.85rem;
+  padding-top: 0.55rem;
+}
+.prototipo-rotulo-flutuante .chakra-select__root {
+  position: relative;
+}
+.prototipo-rotulo-flutuante .chakra-select__label {
+  transform: translateY(-0.95rem) scale(0.78);
+  color: #2563eb;
+  font-weight: 600;
 }
 .prototipo-rotulo-flutuante input::placeholder {
   color: transparent;
