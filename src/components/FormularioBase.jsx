@@ -612,6 +612,9 @@ function FormularioBase({
   )
 
   const avancarEtapa = () => {
+    // Protótipo: avançar sem validar, só para conferir o visual.
+    setActiveStep((etapa) => Math.min(etapa + 1, steps.length - 1))
+    return
     if (activeStep >= steps.length - 1) return
     if (validarEtapa(activeStep)) {
       setErrosValidacao({})
@@ -627,6 +630,8 @@ function FormularioBase({
   }
 
   const tratarMudancaEtapa = (details) => {
+    setActiveStep(details.step)
+    return
     const destino = details.step
     if (destino <= activeStep) {
       setActiveStep(destino)
