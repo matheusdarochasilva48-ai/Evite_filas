@@ -35,3 +35,61 @@ width: 100%;
     outline-width: 3px;
   }
 }
+/* Rótulo flutuante nos campos do formulário. */
+.rotulo-flutuante .chakra-field__root {
+  position: relative;
+}
+.rotulo-flutuante .chakra-field__label,
+.rotulo-flutuante .chakra-select__label {
+  position: absolute;
+  left: 0.75rem;
+  top: 0.42rem;
+  z-index: 1;
+  margin: 0;
+  padding: 0 0.25rem;
+  background: #fff;
+  color: #71717a;
+  font-size: 0.95rem;
+  font-weight: 500;
+  pointer-events: none;
+  transform-origin: left top;
+  transition: transform 160ms ease, color 160ms ease;
+}
+.rotulo-flutuante .chakra-field__root:focus-within .chakra-field__label,
+.rotulo-flutuante .chakra-field__root:has(input:not(:placeholder-shown)) .chakra-field__label,
+.rotulo-flutuante .chakra-field__root:has(select) .chakra-field__label {
+  transform: translateY(-0.85rem) scale(0.78);
+  color: #2563eb;
+  font-weight: 600;
+}
+.rotulo-flutuante input,
+.rotulo-flutuante select,
+.rotulo-flutuante .chakra-select__trigger {
+  min-height: 2.85rem;
+  height: 2.85rem;
+  padding-top: 0.42rem;
+}
+.rotulo-flutuante .chakra-select__root {
+  position: relative;
+}
+.rotulo-flutuante .chakra-select__label {
+  transform: translateY(-0.85rem) scale(0.78);
+  color: #2563eb;
+  font-weight: 600;
+}
+.rotulo-flutuante input::placeholder {
+  color: transparent;
+}
+.rotulo-flutuante .chakra-field__root:focus-within input::placeholder {
+  color: #a1a1aa;
+}
+
+.rotulo-flutuante .chakra-field__root:has(.chakra-radio-card__root) .chakra-field__label,
+.rotulo-flutuante .chakra-field__root:has(.chakra-checkbox__root) .chakra-field__label {
+  position: static;
+  transform: none;
+  color: inherit;
+  font-size: inherit;
+  font-weight: 500;
+  padding: 0;
+}

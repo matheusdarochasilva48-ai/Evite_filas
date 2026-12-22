@@ -1044,7 +1044,7 @@ function FormularioBase({
                 <Stack w="full" minW="0">
                   {/* Step 0 — Identificação */}
                   <Steps.Content index={0}>
-                    <Stack gap="4" w="full" minW="0">
+                    <Stack gap="4" w="full" minW="0" className="rotulo-flutuante">
                       <Stack direction="row" gap="3" w="full" alignItems="flex-start">
                         <Field.Root flex="1.6" minW="0" data-validation-field="nome" invalid={Boolean(errosValidacao.nome)}>
                           <Field.Label>Nome do usuário</Field.Label>
@@ -1237,7 +1237,7 @@ function FormularioBase({
 
                   {/* Step 1 — Responsável */}
                   <Steps.Content index={1}>
-                    <Stack gap="4">
+                    <Stack gap="4" className="rotulo-flutuante">
                       <Stack gap="4">
                         <For each={["sm"]}>
                           {(size) => (
@@ -1373,7 +1373,7 @@ function FormularioBase({
 
                   {/* Step 2 — Endereço */}
                   <Steps.Content index={2}>
-                    <Stack gap="3">
+                    <Stack gap="3" className="rotulo-flutuante">
                       <Stack
                         direction="row"
                         gap="3"
