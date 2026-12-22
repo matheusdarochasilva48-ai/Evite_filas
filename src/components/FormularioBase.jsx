@@ -1,6 +1,6 @@
 import CarteirinhaPreview from "./CarteirinhaPreview"
 import { Box, Button, Card, createListCollection, NativeSelect, Checkbox, Dialog, For, Field, FileUpload, HStack, Input, Portal, RadioCard, Stack, Select, Steps, SkipNavLink, Text, Flex } from '@chakra-ui/react'
-import { LuCamera, LuFileImage, LuX } from "react-icons/lu"
+import { LuCamera, LuFileImage } from "react-icons/lu"
 import { HiUpload } from "react-icons/hi"
 import { IMaskInput } from 'react-imask'
 import { useState, useEffect, useRef } from 'react'
@@ -497,11 +497,6 @@ function FormularioBase({
     atualizarFotoSelecionada({ acceptedFiles: [] })
   }
 
-  const limparLaudoSelecionado = () => {
-    setArquivosSelecionados((atuais) => ({ ...atuais, laudo: null }))
-    setDocumentosSelecionados((atuais) => ({ ...atuais, laudo: false }))
-  }
-
   const coletarProblemasValidacao = () => {
     const camposComProblema = []
     const adicionarProblema = (campo, etapa, mensagem) => {
@@ -837,11 +832,6 @@ function FormularioBase({
                     3x4 e escolhe o polo de retirada. A equipe da SEMDIH analisa os
                     documentos antes da emissão.
                   </Text>
-                  <Text>
-                    Depois da aprovação, a retirada é feita no polo escolhido
-                    na solicitação. Para acompanhar o andamento, entre com o
-                    CPF do titular em “Acompanhar minha solicitação”.
-                  </Text>
                 </Stack>
               )}
               {secaoAberta === "servicos" && (
@@ -857,31 +847,18 @@ function FormularioBase({
                   </Button>
                 </Stack>
               )}
-                {secaoAberta === "contatos" && (
-                  <Stack gap="3">
-                    <Text fontWeight="semibold">WhatsApp da secretaria</Text>
-                    <Button asChild colorPalette="green" variant="outline">
-                      <a href="https://wa.me/5521966698637" target="_blank" rel="noreferrer">
-                        (21) 96669-8637
-                      </a>
-                    </Button>
-                    <Text fontWeight="semibold">Redes sociais</Text>
-                    <Button asChild colorPalette="pink" variant="outline">
-                      <a href="https://www.instagram.com/semdih_japeri" target="_blank" rel="noreferrer">
-                        Instagram @semdih_japeri
-                      </a>
-                    </Button>
-                    <Button asChild colorPalette="blue" variant="outline">
-                      <a href="https://www.facebook.com/share/1CLLCzCHen/" target="_blank" rel="noreferrer">
-                        Facebook da SEMDIH
-                      </a>
-                    </Button>
-                    <Text fontWeight="semibold">Polos de retirada</Text>
-                    {POLOS_RETIRADA.map((polo) => (
-                      <Text key={polo.value} fontSize="sm">{polo.label}</Text>
-                    ))}
-                  </Stack>
-                )}
+              {secaoAberta === "contatos" && (
+                <Stack gap="3">
+                  <Text>
+                    Depois da aprovação, a retirada é feita no polo escolhido na
+                    solicitação. Para acompanhar o andamento, entre com o CPF do
+                    titular em “Acompanhar minha solicitação”.
+                  </Text>
+                  {POLOS_RETIRADA.map((polo) => (
+                    <Text key={polo.value} fontSize="sm">{polo.label}</Text>
+                  ))}
+                </Stack>
+              )}
             </Dialog.Body>
             <Dialog.Footer>
               <Button colorPalette="blue" onClick={() => setSecaoAberta("")}>
@@ -1044,7 +1021,7 @@ function FormularioBase({
                 <Stack w="full" minW="0">
                   {/* Step 0 — Identificação */}
                   <Steps.Content index={0}>
-                    <Stack gap="4" w="full" minW="0">
+                    <Stack gap="4" w="full" minW="0" className="prototipo-rotulo-flutuante">
                       <Stack direction="row" gap="3" w="full" alignItems="flex-start">
                         <Field.Root flex="1.6" minW="0" data-validation-field="nome" invalid={Boolean(errosValidacao.nome)}>
                           <Field.Label>Nome do usuário</Field.Label>
@@ -1640,7 +1617,6 @@ function FormularioBase({
                             <Text fontSize="xs" color="gray.600">PDF ou imagem</Text>
                             <FileUpload.Root
                               accept={["application/pdf", "image/jpeg", "image/png", "image/webp"]}
-                              acceptedFiles={arquivosSelecionados.laudo ? [arquivosSelecionados.laudo] : []}
                               w="full"
                               minW="0"
                               onFileChange={(details) => {
@@ -1663,31 +1639,7 @@ function FormularioBase({
                               <HiUpload /> Selecionar laudo
                             </Button>
                           </FileUpload.Trigger>
-                          {arquivosSelecionados.laudo && (
-                            <Flex
-                              alignItems="center"
-                              justifyContent="space-between"
-                              gap="2"
-                              borderWidth="1px"
-                              borderRadius="md"
-                              px="3"
-                              py="2"
-                              mt="2"
-                            >
-                              <Text fontSize="xs" flex="1" minW="0" overflowWrap="anywhere">
-                                {arquivosSelecionados.laudo.name}
-                              </Text>
-                              <Button
-                                size="xs"
-                                variant="ghost"
-                                colorPalette="red"
-                                aria-label="Remover laudo anexado"
-                                onClick={limparLaudoSelecionado}
-                              >
-                                <LuX />
-                              </Button>
-                            </Flex>
-                          )}
+                          <FileUpload.List />
                         </FileUpload.Root>
                             {erroCampo("laudo")}
                           </Stack>
@@ -1737,26 +1689,12 @@ function FormularioBase({
                               </Button>
                             </Stack>
                             {arquivosSelecionados.foto && (
-                              <Flex
-                                alignItems="center"
-                                justifyContent="space-between"
-                                gap="2"
-                                borderWidth="1px"
-                                borderRadius="md"
-                                px="3"
-                                py="2"
-                              >
-                                <Text fontSize="xs" flex="1" minW="0" overflowWrap="anywhere">
+                              <Flex alignItems="center" justifyContent="space-between" gap="2">
+                                <Text fontSize="xs" flex="1" overflowWrap="anywhere">
                                   {arquivosSelecionados.foto.name}
                                 </Text>
-                                <Button
-                                  size="xs"
-                                  variant="ghost"
-                                  colorPalette="red"
-                                  aria-label="Remover foto anexada"
-                                  onClick={limparFotoSelecionada}
-                                >
-                                  <LuX />
+                                <Button size="xs" variant="ghost" onClick={limparFotoSelecionada}>
+                                  Remover
                                 </Button>
                               </Flex>
                             )}
