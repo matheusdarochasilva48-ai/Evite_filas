@@ -76,10 +76,11 @@
 
 .carteirinha-preview-qr-placeholder {
   position: absolute;
-  left: 70.3%;
-  top: 58.1%;
-  width: 23.9%;
-  height: 15.6%;
+  left: 68.5%;
+  top: 56.8%;
+  width: 27.5%;
+  height: 17.4%;
+  padding: 1.5%;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -124,10 +125,10 @@
 .carteirinha-preview-field {
   position: absolute;
   /* Valor preenchido em cinza-azulado e peso menor que o título preto da arte. */
-  color: #3f4a5a;
+  color: #26313f;
   font-family: Arial, sans-serif;
   font-size: clamp(5px, 3cqw, 8px);
-  font-weight: 600;
+  font-weight: 700;
   line-height: 1.15;
   overflow: hidden;
   overflow-wrap: anywhere;
@@ -150,7 +151,6 @@
   color: #fff200;
   font-size: clamp(7px, 3.8cqw, 10px);
   font-weight: 800;
-  text-shadow: 0 1px 2px rgb(0 0 0 / 85%);
 }
 
 .carteirinha-preview-watermark {
@@ -254,8 +254,8 @@
   }
 
   .carteirinha-preview-field {
-    color: #3f4a5a !important;
-    font-weight: 600 !important;
+    color: #26313f !important;
+    font-weight: 700 !important;
     letter-spacing: 0.01em;
     text-rendering: geometricPrecision;
     -webkit-font-smoothing: antialiased;
@@ -269,7 +269,7 @@
 
   .carteirinha-preview-phone {
     color: #fff200 !important;
-    text-shadow: 0 1px 2px rgb(0 0 0 / 85%) !important;
+    text-shadow: none !important;
   }
 }
 

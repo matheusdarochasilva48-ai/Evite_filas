@@ -45,6 +45,11 @@ function BarraTopo() {
                       foto 3x4 e escolhe o polo de retirada. A equipe da SEMDIH
                       analisa os documentos antes da emissão.
                     </Text>
+                    <Text>
+                      Depois da aprovação, a retirada é feita no polo escolhido
+                      na solicitação. Para acompanhar o andamento, entre com o
+                      CPF do titular em “Acompanhar minha solicitação”.
+                    </Text>
                   </Stack>
                 )}
                 {secaoAberta === "servicos" && (
@@ -62,11 +67,24 @@ function BarraTopo() {
                 )}
                 {secaoAberta === "contatos" && (
                   <Stack gap="3">
-                    <Text>
-                      Depois da aprovação, a retirada é feita no polo escolhido
-                      na solicitação. Para acompanhar o andamento, entre com o
-                      CPF do titular em “Acompanhar minha solicitação”.
-                    </Text>
+                    <Text fontWeight="semibold">WhatsApp da secretaria</Text>
+                    <Button asChild colorPalette="green" variant="outline">
+                      <a href="https://wa.me/5521966698637" target="_blank" rel="noreferrer">
+                        (21) 96669-8637
+                      </a>
+                    </Button>
+                    <Text fontWeight="semibold">Redes sociais</Text>
+                    <Button asChild colorPalette="pink" variant="outline">
+                      <a href="https://www.instagram.com/semdih_japeri" target="_blank" rel="noreferrer">
+                        Instagram @semdih_japeri
+                      </a>
+                    </Button>
+                    <Button asChild colorPalette="blue" variant="outline">
+                      <a href="https://www.facebook.com/share/1CLLCzCHen/" target="_blank" rel="noreferrer">
+                        Facebook da SEMDIH
+                      </a>
+                    </Button>
+                    <Text fontWeight="semibold">Polos de retirada</Text>
                     {POLOS_RETIRADA.map((polo) => (
                       <Text key={polo.value} fontSize="sm">{polo.label}</Text>
                     ))}
