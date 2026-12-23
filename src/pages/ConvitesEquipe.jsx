@@ -775,7 +775,7 @@ function ConvitesEquipe() {
                 <Text color="gray.600">
                   Polo escolhido: {POLOS_RETIRADA.find(
                     (polo) => polo.value === solicitacao.poloRetirada,
-                  )?.label || "Não informado"}
+                  )?.nomeCurto || "Não informado"}
                 </Text>
                 <Text color="gray.600">
                   Status: {rotulosStatus[solicitacao.status] || solicitacao.status}
