@@ -1046,7 +1046,7 @@ function FormularioBase({
                   <Steps.Content index={0}>
                     <Stack gap="4" w="full" minW="0" className="rotulo-flutuante">
                       <Stack direction="row" gap="3" w="full" alignItems="flex-start">
-                        <Field.Root flex="1.6" minW="0" data-validation-field="nome" invalid={Boolean(errosValidacao.nome)}>
+                        <Field.Root flex="1.45" minW="0" data-validation-field="nome" invalid={Boolean(errosValidacao.nome)}>
                           <Field.Label>Nome do usuário</Field.Label>
                           <Input
                             value={formData.nome}
@@ -1056,7 +1056,7 @@ function FormularioBase({
                           />
                           {erroCampo("nome")}
                         </Field.Root>
-                        <Field.Root flex="1" minW="0" data-validation-field="cpf" invalid={Boolean(errosValidacao.cpf)}>
+                        <Field.Root flex="1.15" minW="0" data-validation-field="cpf" invalid={Boolean(errosValidacao.cpf)}>
                           <Field.Label>CPF</Field.Label>
                           <IMaskInput
                             id="cpf"                            

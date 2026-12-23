@@ -65,9 +65,8 @@ width: 100%;
 .rotulo-flutuante input,
 .rotulo-flutuante select,
 .rotulo-flutuante .chakra-select__trigger {
-  min-height: 2.85rem;
-  height: 2.85rem;
-  padding-top: 0.42rem;
+  min-height: 2.65rem;
+  height: 2.65rem;
 }
 .rotulo-flutuante .chakra-select__root {
   position: relative;
@@ -92,4 +91,14 @@ width: 100%;
   font-size: inherit;
   font-weight: 500;
   padding: 0;
+}
+
+/* Alinhamento único do texto dentro de todos os campos. */
+.rotulo-flutuante input,
+.rotulo-flutuante select,
+.rotulo-flutuante .chakra-select__trigger {
+  box-sizing: border-box;
+  padding: 0.55rem 0.75rem 0.25rem;
+  font-size: 1rem;
+  line-height: 1.25;
 }
