@@ -1197,8 +1197,13 @@ function ConvitesEquipe() {
                     key={item.id}
                     role="tab"
                     aria-selected={ativa.id === item.id}
-                    flex="1"
-                    minW="140px"
+                    flex="1 1 140px"
+                    minW="0"
+                    h="auto"
+                    py="2"
+                    whiteSpace="normal"
+                    textAlign="center"
+                    lineHeight="1.3"
                     borderRadius="0"
                     variant={ativa.id === item.id ? "solid" : "ghost"}
                     colorPalette="purple"
