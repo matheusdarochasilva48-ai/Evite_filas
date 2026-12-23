@@ -46,6 +46,14 @@ function App() {
         <Route path="/carteirinha/:id" element={<CarteirinhaOficial />} />
         {/*<Route path="/Estudos" element={<Estudos />} />*/}
       </Routes>
+      <footer style={{ textAlign: "center", padding: "18px 14px 26px", fontSize: 13, lineHeight: 1.6, color: "#64748b" }}>
+        Evite Filas © {new Date().getFullYear()} SEMDIH — Prefeitura de Japeri
+        <br />
+        Desenvolvido por Matheus da Rocha Silva ·{" "}
+        <a href="mailto:matheusdarochasilva48@gmail.com" style={{ color: "#475569", textDecoration: "underline" }}>
+          matheusdarochasilva48@gmail.com
+        </a>
+      </footer>
     </BrowserRouter>
     </>
   )
