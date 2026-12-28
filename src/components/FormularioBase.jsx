@@ -1476,19 +1476,18 @@ function FormularioBase({
                             </Field.Root>
                             <Stack
                               direction="column"
-                              flex="1"
+                              flex={{ base: "0 0 42%", md: "0 0 170px" }}
                               minW="0"
                               gap="2"
                               alignItems="stretch"
                             >
-                              <Box
+                              <Field.Root
                                 w="full"
                                 flexShrink="0"
                                 data-validation-field="numero"
+                                invalid={Boolean(errosValidacao.numero)}
                               >
-                                <Text id="numero-label" display="block" fontSize="sm" fontWeight="medium" mb="1">
-                                  Nº da casa
-                                </Text>
+                                <Field.Label>Nº da casa</Field.Label>
                                 {formData.semNumero ? (
                                   <Checkbox.Root
                                     checked
@@ -1512,7 +1511,7 @@ function FormularioBase({
                                     <Input
                                       id="numero"
                                       aria-labelledby="numero-label"
-                                      placeholder="Nº"
+                                      placeholder="Nº da casa"
                                       value={formData.numero}
                                       aria-invalid={Boolean(errosValidacao.numero)}
                                       onChange={(event) => atualizarCampo("numero", event.target.value)}
@@ -1520,7 +1519,7 @@ function FormularioBase({
                                     {erroCampo("numero")}
                                   </>
                                 )}
-                              </Box>
+                              </Field.Root>
                               {!formData.semNumero && (
                                 <Checkbox.Root
                                   checked={false}
