@@ -94,12 +94,14 @@ function Home() {
                 </Card.Description>
                 <HStack mt="2">
                   <Badge>TEA</Badge>
-                  <Badge>CID F84</Badge>
+                  <Badge>CID F84 e variações</Badge>
+                  <Badge>CID 6A02 e variações</Badge>
                 </HStack>
                 <Box mt="3" p="3" bg="blue.50" borderRadius="md">
                   <Text fontSize="sm" fontWeight="semibold" color="blue.800">
-                    A CIPTEA inclui somente o CID F84 (TEA). Não é possível incluir
-                    outros CIDs nesta carteirinha. Para solicitar uma carteirinha
+                    A CIPTEA inclui somente o TEA: CID F84 e suas variações
+                    (como F84.0, F84.1 e F84.5) ou CID 6A02 e suas variações,
+                    da CID-11. Não é possível incluir outros CIDs nesta carteirinha. Para solicitar uma carteirinha
                     com mais de um CID, escolha a Carteirinha Girassol.
                   </Text>
                 </Box>
@@ -132,7 +134,9 @@ function Home() {
                     Para solicitar, é necessário apresentar laudo médico que informe o diagnóstico.
                   </Text>
                   <Text fontWeight="semibold">
-                    A carteirinha CIPTEA contém somente o CID F84 (TEA). Se precisar
+                    A carteirinha CIPTEA contém somente o TEA: CID F84 e suas
+                    variações (como F84.0, F84.1 e F84.5) ou CID 6A02 e suas
+                    variações, da CID-11. Se precisar
                     de uma carteirinha com mais de um CID, solicite a Carteirinha
                     Girassol.
                   </Text>

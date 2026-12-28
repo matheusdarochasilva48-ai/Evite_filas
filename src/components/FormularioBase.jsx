@@ -840,7 +840,7 @@ function FormularioBase({
                 <Stack gap="3">
                   <Text>
                     A <strong>CIPTEA</strong> identifica pessoas com Transtorno do
-                    Espectro Autista (TEA), com o CID F84, e a{" "}
+                    Espectro Autista (TEA), com CID F84 ou 6A02 (e suas variações), e a{" "}
                     <strong>Carteirinha Girassol</strong> identifica pessoas com
                     deficiências ocultas ou invisíveis.
                   </Text>
