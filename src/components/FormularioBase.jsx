@@ -514,6 +514,19 @@ function FormularioBase({
     validarTexto("nome", 0, "Informe o nome completo do usuário.")
     if (!normalizarCpf(formData.cpf)) {
       adicionarProblema("cpf", 0, "Informe um CPF válido do titular.")
+    } else if (
+      cpfExistente?.cpfConferido === formData.cpf.replace(/\D/g, "") &&
+      cpfExistente.tiposAbertos?.includes(tipoCarteirinha)
+    ) {
+      // Uma carteirinha de cada categoria por CPF: Girassol + CIPTEA pode,
+      // duas da mesma categoria não (para isso existe a segunda via).
+      adicionarProblema(
+        "cpf",
+        0,
+        tipoCarteirinha === "ciptea"
+          ? "Este CPF já tem uma carteirinha CIPTEA. Não é possível solicitar outra da mesma categoria; para acompanhar ou pedir segunda via, entre na conta."
+          : "Este CPF já tem uma carteirinha Girassol. Não é possível solicitar outra da mesma categoria; para acompanhar ou pedir segunda via, entre na conta.",
+      )
     }
     formData.filiacoes.forEach((filiacao, indice) => {
       const rotulo = indice === 2 ? "da multiparentalidade" : `da filiação ${indice + 1}`
@@ -1094,9 +1107,9 @@ function FormularioBase({
                                 : "Este CPF já tem solicitação ou conta no Evite Filas."}
                             </Text>
                             <Text fontSize="xs" color="gray.700">
-                              O acesso é pelo CPF do titular e mostra todas as
-                              solicitações dele. Para não duplicar, entre na conta
-                              para acompanhar ou pedir segunda via.
+                              {cpfExistente.tiposAbertos?.includes(tipoCarteirinha)
+                                ? "Cada CPF pode ter uma carteirinha de cada categoria (uma Girassol e uma CIPTEA), mas não duas da mesma categoria. Para acompanhar ou pedir segunda via, entre na conta."
+                                : "Este CPF ainda pode solicitar esta categoria. O acesso é pelo CPF do titular e mostra todas as solicitações dele."}
                               {cpfExistente.protocolo ? ` Protocolo: ${cpfExistente.protocolo}.` : ""}
                             </Text>
                             <Flex gap="2" wrap="wrap">

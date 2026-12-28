@@ -196,6 +196,7 @@ function CarteirinhaPreview({
   ajusteFoto,
   onAjusteFotoChange,
   modoOficial = false,
+  marcaDagua = false,
   qrValue = "",
 }) {
   const [ladoVisivel, setLadoVisivel] = useState("frente")
@@ -246,7 +247,7 @@ function CarteirinhaPreview({
             fotoSrc={fotoSrc}
             ajusteFoto={ajusteFinalFoto}
             mostrarFoto
-            mostrarMarcaDagua={false}
+            mostrarMarcaDagua={marcaDagua}
             ajustavel={false}
             campos={camposFrente}
           />
@@ -255,7 +256,7 @@ function CarteirinhaPreview({
             src={versoSrc}
             alt="Verso da carteirinha"
             qrValue={qrValue}
-            mostrarMarcaDagua={false}
+            mostrarMarcaDagua={marcaDagua}
             campos={camposVerso}
           />
         </Box>

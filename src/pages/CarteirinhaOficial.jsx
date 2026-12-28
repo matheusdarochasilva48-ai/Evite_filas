@@ -128,8 +128,9 @@ function CarteirinhaOficial() {
               </Text>
             ) : (
               <Text color="gray.600" fontSize="sm">
-                Esta é a visualização da sua carteirinha. A impressão é feita pela
-                equipe da SEMDIH e a retirada acontece no polo escolhido.
+                Esta é a visualização da sua carteirinha, com marca d’água. A
+                carteirinha oficial, sem marca d’água, é impressa pela equipe da
+                SEMDIH e a retirada acontece no polo escolhido.
               </Text>
             )}
             <Box p="3" borderWidth="1px" borderColor="orange.300" bg="orange.50" borderRadius="md">
@@ -148,6 +149,7 @@ function CarteirinhaOficial() {
               fotoSrc={cartao.fotoUrl}
               ajusteFoto={cartao.solicitacao.dados.ajusteFoto}
               modoOficial
+              marcaDagua={!ehEquipe}
               qrValue={cartao.qrUrl}
             />
           </>

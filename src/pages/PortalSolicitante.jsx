@@ -48,9 +48,9 @@ const etapasProcesso = [
     status: "emitida",
     titulo: "Emissão",
     descricoes: {
-      pendente: "A equipe ainda vai preparar e imprimir a carteirinha.",
-      andamento: "A equipe está preparando a carteirinha para impressão.",
-      concluida: "A equipe já imprimiu a carteirinha.",
+      pendente: "A carteirinha só é impressa depois que a equipe marca esta etapa como emitida.",
+      andamento: "A carteirinha está impressa: a equipe já marcou esta etapa como emitida.",
+      concluida: "A carteirinha está impressa: a equipe já marcou esta etapa como emitida.",
     },
   },
   {

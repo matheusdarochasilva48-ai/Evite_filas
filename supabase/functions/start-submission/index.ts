@@ -243,6 +243,31 @@ Deno.serve(async (request) => {
   const supabase = createClient(supabaseUrl, serviceRoleKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
+
+  // Uma carteirinha de cada categoria por CPF: Girassol + CIPTEA pode,
+  // duas da mesma categoria não (recusada/arquivada não conta).
+  const { data: existentes, error: existentesErro } = await supabase
+    .from("solicitacoes")
+    .select("id, status, arquivada_em")
+    .eq("dados->>cpf", cpf)
+    .eq("tipo_carteirinha", corpo.tipoCarteirinha)
+    .neq("status", "recusada")
+    .neq("status", "enviando_anexos")
+    .limit(5);
+  if (existentesErro) {
+    console.error("Não foi possível verificar duplicidade:", existentesErro.code);
+    return jsonResponse(
+      { error: "Não foi possível registrar a solicitação agora." },
+      500,
+    );
+  }
+  if ((existentes ?? []).some((s) => !s.arquivada_em)) {
+    return jsonResponse({
+      error: corpo.tipoCarteirinha === "ciptea"
+        ? "Este CPF já tem uma carteirinha CIPTEA. Não é possível solicitar outra da mesma categoria; para acompanhar ou pedir segunda via, entre na conta."
+        : "Este CPF já tem uma carteirinha Girassol. Não é possível solicitar outra da mesma categoria; para acompanhar ou pedir segunda via, entre na conta.",
+    }, 409);
+  }
   const fingerprint = await fingerprintEndereco(
     enderecoCliente,
     serviceRoleKey,

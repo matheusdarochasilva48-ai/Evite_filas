@@ -245,8 +245,10 @@
     break-after: auto;
   }
 
+  /* A marca d'água do solicitante também sai na impressão dele. */
   .carteirinha-preview-watermark-layer {
-    display: none !important;
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
   }
 
   /* Escala 100%: cada face ocupa exatamente 54 x 85,4 mm da página.
