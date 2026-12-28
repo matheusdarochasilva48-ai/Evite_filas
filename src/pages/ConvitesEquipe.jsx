@@ -151,7 +151,7 @@ function ConvitesEquipe() {
   const [filtroTipo, setFiltroTipo] = useState("todos")
   const [filtroPolo, setFiltroPolo] = useState("todos")
   const [ordenacao, setOrdenacao] = useState("recentes")
-  const [resumoAberto, setResumoAberto] = useState(false)
+  const [filtroAcesso, setFiltroAcesso] = useState("todos")
   const [solicitacaoExclusao, setSolicitacaoExclusao] = useState(null)
   const [solicitacaoEntrega, setSolicitacaoEntrega] = useState(null)
   const [solicitacaoArquivamento, setSolicitacaoArquivamento] = useState(null)
@@ -580,6 +580,8 @@ function ConvitesEquipe() {
         (filtroStatus === "todas" || solicitacao.status === filtroStatus))
     .filter((solicitacao) => filtroTipo === "todos" || solicitacao.tipoCarteirinha === filtroTipo)
     .filter((solicitacao) => filtroPolo === "todos" || solicitacao.poloRetirada === filtroPolo)
+    .filter((solicitacao) => filtroAcesso === "todos" ||
+      (filtroAcesso === "ativado" ? solicitacao.vinculada : !solicitacao.vinculada))
     .filter((solicitacao) => !termoBusca ||
       normalizarBusca(solicitacao.nome).includes(termoBusca) ||
       normalizarBusca(solicitacao.protocolo).includes(termoBusca) ||
@@ -596,25 +598,6 @@ function ConvitesEquipe() {
       return new Date(b.criadoEm) - new Date(a.criadoEm)
     })
 
-  const naFila = solicitacoes.filter((s) => !s.arquivadaEm)
-  const contar = (predicado) => naFila.filter(predicado).length
-  const indicadores = [
-    { rotulo: "Total na fila", valor: naFila.length },
-    { rotulo: "Arquivadas", valor: solicitacoes.length - naFila.length },
-    { rotulo: "CIPTEA", valor: contar((s) => s.tipoCarteirinha === "ciptea") },
-    { rotulo: "Girassol", valor: contar((s) => s.tipoCarteirinha === "girassol") },
-    ...POLOS_RETIRADA.map((polo) => ({
-      rotulo: polo.nomeCurto,
-      valor: contar((s) => s.poloRetirada === polo.value),
-    })),
-    { rotulo: "Disponíveis p/ retirada", valor: contar((s) => s.status === "disponivel_para_retirada") },
-    { rotulo: "Entregues", valor: contar((s) => s.status === "entregue") },
-    { rotulo: "Acesso ativado", valor: contar((s) => s.vinculada) },
-    {
-      rotulo: "Convite pendente",
-      valor: contar((s) => !s.vinculada && s.convite && (!s.convite.gerado || s.convite.expirado || s.convite.revogado)),
-    },
-  ]
 
   const exportarCsv = () => {
     const escapar = (valor) => `"${String(valor ?? "").replace(/"/g, '""')}"`
@@ -1055,44 +1038,6 @@ function ConvitesEquipe() {
         )}
 
         {solicitacoes.length > 0 && (
-          <Box>
-            <Button
-              size="sm"
-              variant="ghost"
-              display={{ base: "inline-flex", md: "none" }}
-              aria-expanded={resumoAberto}
-              onClick={() => setResumoAberto((aberto) => !aberto)}
-            >
-              {resumoAberto ? "Ocultar resumo" : "Resumo da fila"}
-            </Button>
-            <Flex
-              gap="2"
-              wrap="wrap"
-              aria-label="Indicadores da fila"
-              display={{ base: resumoAberto ? "flex" : "none", md: "flex" }}
-              mt={{ base: "2", md: "0" }}
-            >
-              {indicadores.map((indicador) => (
-                <Box
-                  key={indicador.rotulo}
-                  borderWidth="1px"
-                  borderColor="gray.200"
-                  borderRadius="md"
-                  bg="white"
-                  px="3"
-                  py="2"
-                  minW={{ base: "calc(50% - 4px)", md: "110px" }}
-                  flex={{ base: "1 1 calc(50% - 4px)", md: "0 1 auto" }}
-                >
-                  <Text fontSize="xl" fontWeight="bold" lineHeight="1.1">{indicador.valor}</Text>
-                  <Text fontSize="xs" color="gray.600">{indicador.rotulo}</Text>
-                </Box>
-              ))}
-            </Flex>
-          </Box>
-        )}
-
-        {solicitacoes.length > 0 && (
           <Flex gap={{ base: "2", md: "3" }} wrap="wrap" alignItems="flex-end">
             <Field.Root flex={{ base: "1 1 100%", md: "2" }} minW={{ base: "0", md: "220px" }}>
               <Field.Label>Buscar por nome, protocolo ou CPF</Field.Label>
@@ -1129,6 +1074,20 @@ function ConvitesEquipe() {
                       {polo.nomeCurto}
                     </option>
                   ))}
+                </NativeSelect.Field>
+                <NativeSelect.Indicator />
+              </NativeSelect.Root>
+            </Field.Root>
+            <Field.Root flex={{ base: "1 1 calc(50% - 4px)", md: "1" }} minW={{ base: "0", md: "160px" }}>
+              <Field.Label>Acesso ao portal</Field.Label>
+              <NativeSelect.Root>
+                <NativeSelect.Field
+                  value={filtroAcesso}
+                  onChange={(event) => setFiltroAcesso(event.target.value)}
+                >
+                  <option value="todos">Todos</option>
+                  <option value="ativado">Acesso ativado</option>
+                  <option value="pendente">Convite pendente</option>
                 </NativeSelect.Field>
                 <NativeSelect.Indicator />
               </NativeSelect.Root>
