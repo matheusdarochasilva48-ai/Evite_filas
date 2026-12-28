@@ -103,9 +103,23 @@ function CarteirinhaOficial() {
           <Flex gap="2" wrap="wrap">
             <Button variant="outline" onClick={() => navigate(-1)}>Voltar</Button>
             {cartao && ehEquipe && (
-              <Button colorPalette="blue" onClick={() => window.print()}>
-              Imprimir / salvar como PDF
-              </Button>
+              <>
+                <Button colorPalette="blue" onClick={() => window.print()}>
+                  Imprimir
+                </Button>
+                <Button
+                  variant="outline"
+                  colorPalette="blue"
+                  onClick={() => {
+                    const tituloAnterior = document.title
+                    document.title = `carteirinha-${cartao.solicitacao.tipoCarteirinha}-${cartao.solicitacao.protocolo}`
+                    window.print()
+                    document.title = tituloAnterior
+                  }}
+                >
+                  Salvar como PDF
+                </Button>
+              </>
             )}
           </Flex>
         </Flex>
@@ -123,8 +137,9 @@ function CarteirinhaOficial() {
               <Text color="gray.600" fontSize="sm">
                 Para imprimir no tamanho certo, use escala 100% (sem “ajustar à
                 página”), margens “Nenhuma” e ative “Gráficos de fundo”. Frente e
-                verso saem em páginas verticais de 54 × 85,4 mm; para gerar o
-                arquivo, escolha “Salvar como PDF” na janela de impressão.
+                verso saem em páginas verticais de 54 × 85,4 mm. No botão
+                “Salvar como PDF”, escolha esse destino na janela que abre; o
+                arquivo já vem nomeado com o tipo e o protocolo.
               </Text>
             ) : (
               <Text color="gray.600" fontSize="sm">
