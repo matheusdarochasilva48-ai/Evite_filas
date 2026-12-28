@@ -1770,13 +1770,37 @@ function ConvitesEquipe() {
         {segundasVias.length > 0 && (
           <Stack gap="3">
             <Text textStyle="xl" fontWeight="bold">Pedidos de segunda via</Text>
-            {segundasVias.map((via) => (
+            {segundasVias.map((via) => {
+              const original = solicitacoes.find((sol) =>
+                sol.id === via.solicitacaoId || sol.protocolo === via.protocolo)
+              const rotulosMudanca = { numero: "Número de telefone", foto: "Foto", laudo: "Laudo", outros: "Outros dados" }
+              const mudancas = via.alteracoes?.oQueMudar || []
+              const novos = via.alteracoes?.novosDados || {}
+              return (
               <Card.Root key={via.id}>
                 <Card.Body>
                   <Flex justifyContent="space-between" alignItems="center" gap="4" wrap="wrap">
                     <Stack gap="1">
-                      <Text fontWeight="bold">Protocolo: {via.protocolo}</Text>
-                      <Text>Status: {rotulosStatus[via.status] || via.status}</Text>
+                      <Text fontWeight="bold">
+                        {(via.tipoCarteirinha || original?.tipoCarteirinha) === "ciptea" ? "🧩 CIPTEA" : "🌻 Girassol"}
+                        {" · "}{via.nome || original?.nome || "Solicitante"}
+                      </Text>
+                      <Text>Protocolo: {via.protocolo}</Text>
+                      <Text>Status da segunda via: {rotulosStatus[via.status] || via.status}</Text>
+                      {mudancas.length > 0 ? (
+                        <Text color="gray.700">
+                          O que precisa mudar: {mudancas.map((m) => rotulosMudanca[m] || m).join(", ")}
+                        </Text>
+                      ) : (
+                        <Text color="gray.600">
+                          Pedido sem alterações informadas (só reemissão) ou alterações ainda não carregadas do servidor.
+                        </Text>
+                      )}
+                      {novos.telefoneEmergencia && <Text color="gray.700">Novo telefone de emergência: {novos.telefoneEmergencia}</Text>}
+                      {novos.whatsappContato && <Text color="gray.700">Novo WhatsApp: {novos.whatsappContato}</Text>}
+                      {novos.novaFoto && <Text color="gray.700">Nova foto informada: {novos.novaFoto}</Text>}
+                      {novos.novoLaudo && <Text color="gray.700">Novo laudo informado: {novos.novoLaudo}</Text>}
+                      {novos.outrosDados && <Text color="gray.700">Descrição: {novos.outrosDados}</Text>}
                       <Text color="gray.600">
                         Solicitada em {new Intl.DateTimeFormat("pt-BR", {
                           dateStyle: "long",
@@ -1785,6 +1809,17 @@ function ConvitesEquipe() {
                       </Text>
                     </Stack>
                     <Stack direction={{ base: "column", sm: "row" }} wrap="wrap">
+                      {original && (
+                        <Button variant="outline" onClick={() => abrirAnexos(original)}
+                          loading={carregandoAnexos === original.id}>
+                          Ver documentos
+                        </Button>
+                      )}
+                      {original && (
+                        <Button asChild variant="outline" colorPalette="blue">
+                          <Link to={`/carteirinha/${original.id}`}>Ver carteirinha / imprimir</Link>
+                        </Button>
+                      )}
                       {(acoesSegundaVia[via.status] || []).map((acao) => (
                         <Button
                           key={acao.status}
@@ -1800,7 +1835,8 @@ function ConvitesEquipe() {
                   </Flex>
                 </Card.Body>
               </Card.Root>
-            ))}
+              )
+            })}
           </Stack>
         )}
       </Stack>

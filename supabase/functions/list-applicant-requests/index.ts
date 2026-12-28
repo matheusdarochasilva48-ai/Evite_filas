@@ -53,7 +53,7 @@ Deno.serve(async (request) => {
 
   const { data: vias, error: viasError } = await supabase
     .from("solicitacoes_segundavia")
-    .select("id, solicitacao_id, status, criado_em")
+    .select("id, solicitacao_id, status, criado_em, alteracoes")
     .in("status", ["pendente", "em_analise", "aprovada"])
     .order("criado_em", { ascending: false })
     .limit(100);
@@ -112,7 +112,7 @@ Deno.serve(async (request) => {
   const { data: pedidosDasVias, error: pedidosError } = idsSolicitacoes.length
     ? await supabase
       .from("solicitacoes")
-      .select("id, protocolo")
+      .select("id, protocolo, tipo_carteirinha, dados")
       .in("id", idsSolicitacoes)
     : { data: [], error: null };
 
@@ -128,6 +128,7 @@ Deno.serve(async (request) => {
   const protocolos = new Map(
     (pedidosDasVias || []).map((pedido) => [pedido.id, pedido.protocolo]),
   );
+  const pedidoPorId = new Map((pedidosDasVias || []).map((pedido) => [pedido.id, pedido]));
 
   return jsonResponse({
     solicitacoes: (requests || []).map((solicitacao) => ({
@@ -211,7 +212,11 @@ Deno.serve(async (request) => {
     })),
     segundasVias: (vias || []).map((via) => ({
       id: via.id,
+      solicitacaoId: via.solicitacao_id,
       protocolo: protocolos.get(via.solicitacao_id) || "Indisponível",
+      nome: pedidoPorId.get(via.solicitacao_id)?.dados?.nome || "",
+      tipoCarteirinha: pedidoPorId.get(via.solicitacao_id)?.tipo_carteirinha || "",
+      alteracoes: via.alteracoes || null,
       status: via.status,
       criadoEm: via.criado_em,
     })),
