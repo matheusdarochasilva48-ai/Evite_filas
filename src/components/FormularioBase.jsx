@@ -1488,41 +1488,18 @@ function FormularioBase({
                                 invalid={Boolean(errosValidacao.numero)}
                               >
                                 <Field.Label>Nº da casa</Field.Label>
-                                {formData.semNumero ? (
-                                  <Checkbox.Root
-                                    checked
-                                    size="sm"
-                                    w="full"
-                                    h="40px"
-                                    px="3"
-                                    borderWidth="1px"
-                                    borderColor="blue.400"
-                                    borderRadius="md"
-                                    bg="blue.50"
-                                    aria-label="Sem número. Desmarque para informar o número da casa."
-                                    onCheckedChange={atualizarOpcaoSemNumero}
-                                  >
-                                    <Checkbox.HiddenInput />
-                                    <Checkbox.Control />
-                                    <Checkbox.Label>Sem número</Checkbox.Label>
-                                  </Checkbox.Root>
-                                ) : (
-                                  <>
-                                    <Input
-                                      id="numero"
-                                      aria-labelledby="numero-label"
-                                      placeholder="Nº da casa"
-                                      value={formData.numero}
-                                      aria-invalid={Boolean(errosValidacao.numero)}
-                                      onChange={(event) => atualizarCampo("numero", event.target.value)}
-                                    />
-                                    {erroCampo("numero")}
-                                  </>
-                                )}
+                                <Input
+                                  id="numero"
+                                  placeholder="Nº da casa"
+                                  value={formData.semNumero ? "S/N" : formData.numero}
+                                  disabled={formData.semNumero}
+                                  aria-invalid={Boolean(errosValidacao.numero)}
+                                  onChange={(event) => atualizarCampo("numero", event.target.value)}
+                                />
+                                {erroCampo("numero")}
                               </Field.Root>
-                              {!formData.semNumero && (
-                                <Checkbox.Root
-                                  checked={false}
+                              <Checkbox.Root
+                                  checked={formData.semNumero}
                                   size="sm"
                                   flexShrink="0"
                                   whiteSpace="nowrap"
@@ -1540,7 +1517,6 @@ function FormularioBase({
                                   <Checkbox.Control />
                                   <Checkbox.Label>Sem número</Checkbox.Label>
                                 </Checkbox.Root>
-                              )}
                             </Stack>
                           </Stack>
                           <Stack direction="row" gap="3" w="full" alignItems="flex-start">
