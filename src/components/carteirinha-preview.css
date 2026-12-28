@@ -271,8 +271,8 @@
   }
 
   .carteirinha-preview-name {
-    color: #000 !important;
-    text-shadow: none !important;
+    color: #fff !important;
+    text-shadow: 0 1px 2px rgb(0 0 0 / 75%) !important;
     text-transform: uppercase !important;
   }
 
