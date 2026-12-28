@@ -1155,7 +1155,7 @@ function ConvitesEquipe() {
               </Box>
               <Flex role="tablist" aria-label="Carteirinhas deste card" gap="0" wrap="wrap" bg="purple.100">
                 {unidade.itens.map((item) => (
-                  <Flex key={item.id} flex="1 1 180px" minW="0" alignItems="stretch">
+                  <Flex key={item.id} flex="1 1 180px" minW="0" alignItems="stretch" position="relative">
                   <Button
                     role="tab"
                     aria-selected={ativa.id === item.id}
@@ -1175,17 +1175,24 @@ function ConvitesEquipe() {
                     {unidade.tipoGrupo === "responsavel" ? ` — ${item.nome}` : ""}
                   </Button>
                   <Button
-                    size="sm"
+                    size="xs"
                     variant="ghost"
                     colorPalette="red"
                     borderRadius="0"
+                    position="absolute"
+                    top="0"
+                    right="0"
                     h="auto"
-                    px="2"
+                    minW="0"
+                    px="1.5"
+                    py="0.5"
+                    fontSize="xs"
+                    lineHeight="1"
                     aria-label={`Excluir solicitação ${item.tipoCarteirinha === "girassol" ? "Girassol" : "CIPTEA"} de ${item.nome}`}
                     title="Excluir esta solicitação"
                     onClick={() => pedirExclusao(item)}
                   >
-                    Excluir
+                    ✕
                   </Button>
                   </Flex>
                 ))}
