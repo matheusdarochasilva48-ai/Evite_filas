@@ -218,10 +218,10 @@ function CarteirinhaPreview({
         { nome: "condicao", valor: dados.condicaoAprovada || "Após análise do laudo", posicao: { left: "47.4%", top: "60.7%", width: "44.5%" } },
         { nome: "nascimento", valor: localEData, posicao: { left: "7.3%", top: "68.4%", width: "62.5%" } },
         { nome: "sangue", valor: dados.tipoSanguineo || "Fator RH", posicao: { left: "75.2%", top: "68.4%", width: "16.5%" } },
-        { nome: "cpf", valor: dados.cpf || "CPF", posicao: { left: "7.3%", top: "76.5%", width: "33.5%" } },
+        { nome: "cpf", valor: dados.cpf || "CPF", posicao: { left: "7.3%", top: "77.2%", width: "33.5%" } },
         // Validade opcional: só aparece quando a equipe incluiu na análise.
         ...(formatarValidade(dados.validadeCarteirinha)
-          ? [{ nome: "validade", valor: formatarValidade(dados.validadeCarteirinha), posicao: { left: "47.4%", top: "76.5%", width: "44.5%" } }]
+          ? [{ nome: "validade", valor: formatarValidade(dados.validadeCarteirinha), posicao: { left: "47.4%", top: "77.2%", width: "44.5%" } }]
           : []),
       ]
 
