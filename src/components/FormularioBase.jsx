@@ -1309,7 +1309,7 @@ function FormularioBase({
                           data-validation-field="responsavelNome"
                           invalid={Boolean(errosValidacao.responsavelNome)}
                         >
-                          <Field.Label minH="1.5rem" display="flex" alignItems="flex-end">Nome do responsável</Field.Label>
+                          <Field.Label>Nome do responsável</Field.Label>
                           <Input
                             value={formData.responsavelNome}
                             onChange={(event) => atualizarCampo("responsavelNome", event.target.value)}
@@ -1329,7 +1329,7 @@ function FormularioBase({
                           data-validation-field="responsavelCpf"
                           invalid={Boolean(errosValidacao.responsavelCpf)}
                         >
-                          <Field.Label minH="1.5rem" display="flex" alignItems="flex-end">CPF do responsável</Field.Label>
+                          <Field.Label>CPF do responsável</Field.Label>
                           <IMaskInput
                             className="mascarados"
                             mask="000.000.000-00"
@@ -1349,7 +1349,7 @@ function FormularioBase({
                           data-validation-field="whatsappContato"
                           invalid={Boolean(errosValidacao.whatsappContato)}
                         >
-                          <Field.Label minH="3rem" display="flex" alignItems="flex-end">WhatsApp do usuário ou responsável</Field.Label>
+                          <Field.Label>WhatsApp do usuário ou responsável</Field.Label>
                           <IMaskInput
                             className="mascarados"
                             mask="+55 (00) 00000 - 0000"
@@ -1370,7 +1370,7 @@ function FormularioBase({
                           data-validation-field="telefoneEmergencia"
                           invalid={Boolean(errosValidacao.telefoneEmergencia)}
                         >
-                          <Field.Label minH="3rem" display="flex" alignItems="flex-end">Telefone para emergências</Field.Label>
+                          <Field.Label>Telefone para emergências</Field.Label>
                           <IMaskInput
                             className="mascarados"
                             mask="(00) 90000 - 0000"
