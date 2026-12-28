@@ -152,7 +152,7 @@ function ConvitesEquipe() {
   const [filtroPolo, setFiltroPolo] = useState("todos")
   const [ordenacao, setOrdenacao] = useState("recentes")
   const [filtroAcesso, setFiltroAcesso] = useState("todos")
-  const [solicitacaoExclusao, setSolicitacaoExclusao] = useState(null)
+  const [solicitacoesExclusao, setSolicitacoesExclusao] = useState([])
   const [solicitacaoEntrega, setSolicitacaoEntrega] = useState(null)
   const [solicitacaoArquivamento, setSolicitacaoArquivamento] = useState(null)
   const [solicitacaoEdicao, setSolicitacaoEdicao] = useState(null)
@@ -518,59 +518,40 @@ function ConvitesEquipe() {
     setSolicitacaoEdicao(solicitacao)
   }
 
-  const pedirExclusao = (solicitacao) => {
+  const pedirExclusao = (itens) => {
     setConfirmacaoExclusao("")
-    setSolicitacaoExclusao(solicitacao)
+    setSolicitacoesExclusao(Array.isArray(itens) ? itens : [itens])
   }
+  const textoConfirmacaoExclusao = solicitacoesExclusao.length === 1
+    ? solicitacoesExclusao[0]?.protocolo
+    : "EXCLUIR TUDO"
 
-  const excluirSolicitacao = async (solicitacao) => {
-    if (
-      !supabase ||
-      excluindo ||
-      atualizando === solicitacao.id ||
-      carregandoAnexos === solicitacao.id ||
-      criando === solicitacao.id ||
-      confirmacaoExclusao.trim() !== solicitacao.protocolo
-    ) return
-
-    setErro("")
-    setAviso("")
-    setExcluindo(solicitacao.id)
+  const excluirSolicitacoes = async () => {
+    if (!supabase || excluindo || solicitacoesExclusao.length === 0 ||
+      confirmacaoExclusao.trim() !== textoConfirmacaoExclusao) return
+    setErro(""); setAviso(""); setExcluindo("grupo")
+    const excluidas = []
     try {
-      const { data, error: invokeError } = await supabase.functions.invoke(
-        "delete-applicant-request",
-        { body: { solicitacaoId: solicitacao.id } },
-      )
-      if (invokeError) {
-        throw new Error(await erroDaFuncao(invokeError, "Não foi possível excluir a solicitação."))
+      for (const solicitacao of solicitacoesExclusao) {
+        const { data, error: invokeError } = await supabase.functions.invoke(
+          "delete-applicant-request", { body: { solicitacaoId: solicitacao.id } })
+        if (invokeError) throw new Error(await erroDaFuncao(invokeError, "Não foi possível excluir a solicitação."))
+        if (data?.excluida !== true) throw new Error("O serviço não confirmou a exclusão da solicitação.")
+        excluidas.push(solicitacao)
       }
-      if (data?.excluida !== true) {
-        throw new Error("O serviço não confirmou a exclusão da solicitação.")
-      }
-
-      setSolicitacoes((atuais) => atuais.filter((item) => item.id !== solicitacao.id))
-      setSolicitacaoExclusao(null)
-      setConfirmacaoExclusao("")
-      setAviso(`Solicitação ${solicitacao.protocolo} e anexos excluídos.`)
+      setAviso(excluidas.length === 1
+        ? `Solicitação ${excluidas[0].protocolo} e anexos excluídos.`
+        : `${excluidas.length} solicitações e anexos excluídos.`)
+      setSolicitacoesExclusao([]); setConfirmacaoExclusao("")
     } catch (error) {
       setErro(error.message || "Não foi possível excluir a solicitação.")
+      setSolicitacoesExclusao((atuais) => atuais.filter((i) => !excluidas.some((e) => e.id === i.id)))
     } finally {
+      if (excluidas.length) setSolicitacoes((atuais) => atuais.filter((i) => !excluidas.some((e) => e.id === i.id)))
       setExcluindo("")
     }
   }
 
-  const acoesPedido = {
-    recebida: [{ status: "recusada", label: "Recusar" }],
-    em_analise: [{ status: "aprovada", label: "Aprovar" }, { status: "recusada", label: "Recusar" }],
-    aprovada: [{ status: "emitida", label: "Marcar emitida" }],
-    emitida: [{ status: "disponivel_para_retirada", label: "Marcar disponível para retirada" }],
-    disponivel_para_retirada: [{ status: "entregue", label: "Marcar entregue" }],
-  }
-  const acoesSegundaVia = {
-    pendente: [{ status: "em_analise", label: "Iniciar análise" }, { status: "aprovada", label: "Aprovar" }, { status: "recusada", label: "Recusar" }],
-    em_analise: [{ status: "aprovada", label: "Aprovar" }, { status: "recusada", label: "Recusar" }],
-    aprovada: [{ status: "emitida", label: "Marcar emitida" }],
-  }
   const termoBusca = normalizarBusca(busca)
   const digitosBusca = apenasDigitos(busca)
   const solicitacoesVisiveis = solicitacoes
@@ -884,6 +865,7 @@ function ConvitesEquipe() {
                 >
                   {solicitacao.arquivadaEm ? "Desarquivar" : "Arquivar"}
                 </Button>
+                {!semMoldura && (
                 <Button
                   variant="outline"
                   colorPalette="red"
@@ -897,6 +879,7 @@ function ConvitesEquipe() {
                 >
                   Excluir solicitação
                 </Button>
+                )}
               </Stack>
             </Flex>
           </Card.Body>
@@ -1139,6 +1122,8 @@ function ConvitesEquipe() {
           return (
             <Card.Root key={unidade.chave} borderWidth="3px" borderColor="purple.500" bg="purple.50" boxShadow="md" overflow="hidden">
               <Box bg="purple.600" color="white" px="4" py="3">
+                <Flex justifyContent="space-between" alignItems="flex-start" gap="3">
+                <Box>
                 <Text fontWeight="bold" fontSize="md">
                   🌻 + 🧩 {unidade.tipoGrupo === "titular"
                     ? "Duas carteirinhas da mesma pessoa — emitir juntas em sequência"
@@ -1149,14 +1134,20 @@ function ConvitesEquipe() {
                     ? `${unidade.itens[0].nome} · Girassol e CIPTEA em aberto, para buscar ambas de uma vez.`
                     : `Responsável: ${nomeResponsavel || "não informado"} · ${unidade.itens.length} carteirinhas em aberto, para vir uma vez só.`}
                 </Text>
+                </Box>
+                <Button size="sm" variant="outline" colorPalette="red" bg="white" flexShrink="0"
+                  onClick={() => pedirExclusao(unidade.itens)}>
+                  Excluir tudo
+                </Button>
+                </Flex>
               </Box>
               <Flex role="tablist" aria-label="Carteirinhas deste card" gap="0" wrap="wrap" bg="purple.100">
                 {unidade.itens.map((item) => (
+                  <Flex key={item.id} flex="1 1 180px" minW="0" alignItems="stretch">
                   <Button
-                    key={item.id}
                     role="tab"
                     aria-selected={ativa.id === item.id}
-                    flex="1 1 140px"
+                    flex="1"
                     minW="0"
                     h="auto"
                     py="2"
@@ -1171,6 +1162,20 @@ function ConvitesEquipe() {
                     {item.tipoCarteirinha === "girassol" ? "🌻 Girassol" : "🧩 CIPTEA"}
                     {unidade.tipoGrupo === "responsavel" ? ` — ${item.nome}` : ""}
                   </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    colorPalette="red"
+                    borderRadius="0"
+                    h="auto"
+                    px="2"
+                    aria-label={`Excluir solicitação ${item.tipoCarteirinha === "girassol" ? "Girassol" : "CIPTEA"} de ${item.nome}`}
+                    title="Excluir esta solicitação"
+                    onClick={() => pedirExclusao(item)}
+                  >
+                    Excluir
+                  </Button>
+                  </Flex>
                 ))}
               </Flex>
               {renderCartaoSolicitacao(ativa, true)}
@@ -1474,10 +1479,10 @@ function ConvitesEquipe() {
         </Dialog.Root>
 
         <Dialog.Root
-          open={Boolean(solicitacaoExclusao)}
+          open={solicitacoesExclusao.length > 0}
           onOpenChange={(details) => {
             if (!details.open && !excluindo) {
-              setSolicitacaoExclusao(null)
+              setSolicitacoesExclusao([])
               setConfirmacaoExclusao("")
             }
           }}
@@ -1487,26 +1492,36 @@ function ConvitesEquipe() {
             <Dialog.Positioner>
               <Dialog.Content mx="4" maxW="lg">
                 <Dialog.Header>
-                  <Dialog.Title>Excluir solicitação permanentemente?</Dialog.Title>
+                  <Dialog.Title>
+                    {solicitacoesExclusao.length === 1
+                      ? "Excluir solicitação permanentemente?"
+                      : `Excluir ${solicitacoesExclusao.length} solicitações permanentemente?`}
+                  </Dialog.Title>
                 </Dialog.Header>
                 <Dialog.Body>
                   <Stack gap="3">
                     <Text>
-                      A solicitação <strong>{solicitacaoExclusao?.protocolo}</strong> de{" "}
-                      <strong>{solicitacaoExclusao?.nome || "solicitante"}</strong> será
-                      excluída junto com o laudo, a foto, os convites e as segundas vias
+                      {solicitacoesExclusao.length === 1 ? (
+                        <>A solicitação <strong>{solicitacoesExclusao[0]?.protocolo}</strong> de{" "}
+                        <strong>{solicitacoesExclusao[0]?.nome || "solicitante"}</strong> será
+                        excluída</>
+                      ) : (
+                        <>Serão excluídas: {solicitacoesExclusao.map((i) =>
+                          `${i.tipoCarteirinha === "girassol" ? "🌻 Girassol" : "🧩 CIPTEA"} ${i.protocolo} (${i.nome})`).join("; ")}</>
+                      )}{" "}
+                      junto com o laudo, a foto, os convites e as segundas vias
                       relacionados. A conta de acesso do solicitante não será apagada.
                       Esta ação não pode ser desfeita. Se for só para tirar da fila,
                       cancele e use Arquivar: histórico e documentos continuam guardados.
                     </Text>
                     <Field.Root>
                       <Field.Label>
-                        Para confirmar, digite o protocolo {solicitacaoExclusao?.protocolo}
+                        Para confirmar, digite {textoConfirmacaoExclusao}
                       </Field.Label>
                       <Input
                         value={confirmacaoExclusao}
                         onChange={(event) => setConfirmacaoExclusao(event.target.value)}
-                        placeholder={solicitacaoExclusao?.protocolo}
+                        placeholder={textoConfirmacaoExclusao}
                         autoComplete="off"
                       />
                     </Field.Root>
@@ -1517,7 +1532,7 @@ function ConvitesEquipe() {
                     variant="outline"
                     disabled={Boolean(excluindo)}
                     onClick={() => {
-                      setSolicitacaoExclusao(null)
+                      setSolicitacoesExclusao([])
                       setConfirmacaoExclusao("")
                     }}
                   >
@@ -1525,9 +1540,9 @@ function ConvitesEquipe() {
                   </Button>
                   <Button
                     colorPalette="red"
-                    loading={excluindo === solicitacaoExclusao?.id}
-                    disabled={confirmacaoExclusao.trim() !== solicitacaoExclusao?.protocolo}
-                    onClick={() => excluirSolicitacao(solicitacaoExclusao)}
+                    loading={Boolean(excluindo)}
+                    disabled={confirmacaoExclusao.trim() !== textoConfirmacaoExclusao}
+                    onClick={excluirSolicitacoes}
                   >
                     Excluir permanentemente
                   </Button>
