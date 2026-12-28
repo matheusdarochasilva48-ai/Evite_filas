@@ -552,6 +552,18 @@ function ConvitesEquipe() {
     }
   }
 
+  const acoesPedido = {
+    recebida: [{ status: "recusada", label: "Recusar" }],
+    em_analise: [{ status: "aprovada", label: "Aprovar" }, { status: "recusada", label: "Recusar" }],
+    aprovada: [{ status: "emitida", label: "Marcar emitida" }],
+    emitida: [{ status: "disponivel_para_retirada", label: "Marcar disponível para retirada" }],
+    disponivel_para_retirada: [{ status: "entregue", label: "Marcar entregue" }],
+  }
+  const acoesSegundaVia = {
+    pendente: [{ status: "em_analise", label: "Iniciar análise" }, { status: "aprovada", label: "Aprovar" }, { status: "recusada", label: "Recusar" }],
+    em_analise: [{ status: "aprovada", label: "Aprovar" }, { status: "recusada", label: "Recusar" }],
+    aprovada: [{ status: "emitida", label: "Marcar emitida" }],
+  }
   const termoBusca = normalizarBusca(busca)
   const digitosBusca = apenasDigitos(busca)
   const solicitacoesVisiveis = solicitacoes
