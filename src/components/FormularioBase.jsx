@@ -1475,14 +1475,14 @@ function FormularioBase({
                               {erroCampo("rua")}
                             </Field.Root>
                             <Stack
-                              direction="column"
-                              flex={{ base: "0 0 42%", md: "0 0 170px" }}
+                              direction="row"
+                              flex={{ base: "0 0 100%", md: "0 0 auto" }}
                               minW="0"
                               gap="2"
-                              alignItems="stretch"
+                              alignItems="center"
                             >
                               <Field.Root
-                                w="full"
+                                w={{ base: "42%", md: "150px" }}
                                 flexShrink="0"
                                 data-validation-field="numero"
                                 invalid={Boolean(errosValidacao.numero)}
@@ -1526,9 +1526,9 @@ function FormularioBase({
                                   size="sm"
                                   flexShrink="0"
                                   whiteSpace="nowrap"
-                                  mt="0"
+                                  alignSelf="center"
                                   px="2"
-                                  py="1"
+                                  py="2"
                                   borderWidth="1px"
                                   borderColor="gray.200"
                                   borderRadius="md"
