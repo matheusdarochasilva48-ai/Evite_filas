@@ -182,6 +182,11 @@ function ConvitesEquipe() {
   const [confirmacaoExclusao, setConfirmacaoExclusao] = useState("")
   const [erro, setErro] = useState("")
   const [aviso, setAviso] = useState("")
+  const [usuarioId, setUsuarioId] = useState("")
+  const [nomeExibicao, setNomeExibicao] = useState("")
+  const [nomeExibicaoSalvo, setNomeExibicaoSalvo] = useState("")
+  const [salvandoNome, setSalvandoNome] = useState(false)
+  const [avisoNome, setAvisoNome] = useState("")
 
   const carregarSolicitacoes = async (cliente) => {
     const { data, error } = await cliente.functions.invoke("list-applicant-requests")
@@ -207,13 +212,18 @@ function ConvitesEquipe() {
 
         const { data: perfil, error: profileError } = await cliente
           .from("perfis")
-          .select("papel")
+          .select("papel, nome_exibicao")
           .eq("user_id", sessionData.session.user.id)
           .single()
         if (profileError) throw profileError
         if (perfil.papel !== "equipe") {
           window.location.replace("/portal")
           return
+        }
+        if (ativo) {
+          setUsuarioId(sessionData.session.user.id)
+          setNomeExibicao(perfil.nome_exibicao || "")
+          setNomeExibicaoSalvo(perfil.nome_exibicao || "")
         }
 
         await carregarSolicitacoes(cliente)
@@ -270,6 +280,33 @@ function ConvitesEquipe() {
       window.location.replace("/login")
     } catch (error) {
       setErro(error.message || "Não foi possível encerrar a sessão.")
+    }
+  }
+
+  const salvarNomeExibicao = async () => {
+    if (!supabase || !usuarioId) return
+    const nome = nomeExibicao.trim()
+    setSalvandoNome(true)
+    setAvisoNome("")
+    setErro("")
+    try {
+      const { error: updateError } = await supabase
+        .from("perfis")
+        .update({ nome_exibicao: nome || null })
+        .eq("user_id", usuarioId)
+      if (updateError) throw updateError
+      setNomeExibicao(nome)
+      setNomeExibicaoSalvo(nome)
+      setAvisoNome(
+        nome
+          ? `Nome salvo: o histórico passa a mostrar "${nome}".`
+          : "Nome removido: o histórico volta a mostrar seu e-mail.",
+      )
+      await carregarSolicitacoes(supabase)
+    } catch (error) {
+      setErro(error.message || "Não foi possível salvar seu nome.")
+    } finally {
+      setSalvandoNome(false)
     }
   }
 
@@ -797,7 +834,9 @@ function ConvitesEquipe() {
                       : registro.acao === "arquivamento"
                         ? "Arquivado"
                         : "Desarquivado"}
-                    {registro.responsavelEmail ? ` por ${registro.responsavelEmail}` : ""}
+                    {(registro.responsavelNome || registro.responsavelEmail)
+                      ? ` por ${registro.responsavelNome || registro.responsavelEmail}`
+                      : ""}
                     {` em ${formatarDataHora(registro.criadoEm)}`}
                     {registro.camposAlterados?.length
                       ? ` — campos: ${registro.camposAlterados.join(", ")}`
@@ -932,6 +971,41 @@ function ConvitesEquipe() {
         {erro && <Text color="red.600" role="alert">{erro}</Text>}
         {aviso && <Text color="green.700" role="status">{aviso}</Text>}
         {carregando && <Text>Carregando pedidos...</Text>}
+
+        {!carregando && supabase && (
+          <Card.Root borderColor={nomeExibicaoSalvo ? "gray.200" : "orange.300"} borderWidth="1px">
+            <Card.Body>
+              <Stack gap="3">
+                <Field.Root>
+                  <Field.Label>Seu nome no sistema</Field.Label>
+                  <Flex gap="2" direction={{ base: "column", sm: "row" }}>
+                    <Input
+                      value={nomeExibicao}
+                      onChange={(evento) => setNomeExibicao(evento.target.value)}
+                      placeholder="Ex.: Maria Paula Guimarães Costa"
+                      maxLength={80}
+                      flex="1"
+                    />
+                    <Button
+                      colorPalette="blue"
+                      onClick={salvarNomeExibicao}
+                      loading={salvandoNome}
+                      disabled={salvandoNome}
+                    >
+                      Salvar nome
+                    </Button>
+                  </Flex>
+                  <Field.HelperText>
+                    {nomeExibicaoSalvo
+                      ? `É esse nome que aparece no histórico das solicitações (ex.: "Arquivado por ${nomeExibicaoSalvo}").`
+                      : "Você ainda não escolheu um nome: no histórico das solicitações você aparece pelo seu e-mail. Escolha seu nome real para aparecer por ele."}
+                  </Field.HelperText>
+                </Field.Root>
+                {avisoNome && <Text color="green.700" role="status">{avisoNome}</Text>}
+              </Stack>
+            </Card.Body>
+          </Card.Root>
+        )}
 
         {convite && (
           <Card.Root borderColor="blue.300" borderWidth="1px">

@@ -99,6 +99,47 @@ Deno.serve(async (request) => {
   if (historicoError) {
     console.error("Falha ao listar histórico da equipe:", historicoError.code);
   }
+  // Nome de exibição da equipe: responsavel_email -> auth user ->
+  // perfis.nome_exibicao. Sem nome escolhido, a tela mostra o e-mail.
+  const nomePorEmail = new Map<string, string>();
+  try {
+    const emailsHistorico = new Set(
+      (historico || [])
+        .map((registro) => String(registro.responsavel_email || "").toLowerCase())
+        .filter(Boolean),
+    );
+    if (emailsHistorico.size) {
+      const { data: perfisEquipe } = await supabase
+        .from("perfis")
+        .select("user_id, nome_exibicao")
+        .eq("papel", "equipe")
+        .not("nome_exibicao", "is", null);
+      const nomePorUserId = new Map(
+        (perfisEquipe || [])
+          .filter((perfil) => String(perfil.nome_exibicao || "").trim())
+          .map((perfil) => [perfil.user_id, String(perfil.nome_exibicao).trim()]),
+      );
+      if (nomePorUserId.size) {
+        // listUsers paginado; equipe é pequena, poucas páginas bastam.
+        for (let pagina = 1; pagina <= 10; pagina++) {
+          const { data: lista, error: listaError } = await supabase.auth.admin
+            .listUsers({ page: pagina, perPage: 200 });
+          if (listaError || !lista?.users?.length) break;
+          for (const usuario of lista.users) {
+            const email = String(usuario.email || "").toLowerCase();
+            const nome = nomePorUserId.get(usuario.id);
+            if (nome && emailsHistorico.has(email)) {
+              nomePorEmail.set(email, nome);
+            }
+          }
+          if (lista.users.length < 200) break;
+        }
+      }
+    }
+  } catch (error) {
+    // Degrada para e-mail no histórico, sem derrubar a fila.
+    console.error("Falha ao resolver nomes da equipe:", error);
+  }
   const historicoPorSolicitacao = new Map();
   for (const registro of historico || []) {
     const lista = historicoPorSolicitacao.get(registro.solicitacao_id) || [];
@@ -143,6 +184,9 @@ Deno.serve(async (request) => {
           acao: registro.acao,
           camposAlterados: registro.campos_alterados || [],
           responsavelEmail: registro.responsavel_email || "",
+          responsavelNome: nomePorEmail.get(
+            String(registro.responsavel_email || "").toLowerCase(),
+          ) || "",
           criadoEm: registro.criado_em,
         }),
       ),
