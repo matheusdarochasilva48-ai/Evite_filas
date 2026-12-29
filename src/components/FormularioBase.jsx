@@ -1345,7 +1345,7 @@ function FormularioBase({
                     
                       <Stack direction={{ base: "column", md: "row" }} gap="3" w="full" mt="2" alignItems="stretch">
                         <Field.Root
-                          className="campo-rotulo-acima"
+                          className="campo-rotulo-longo"
                           flex="1"
                           minW="0"
                           data-validation-field="whatsappContato"
