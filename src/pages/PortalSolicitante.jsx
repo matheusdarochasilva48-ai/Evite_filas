@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
-import { Button, Card, Checkbox, Field, Flex, Input, Stack, Text, Textarea, Timeline } from "@chakra-ui/react"
+import { Button, Card, Checkbox, Field, Flex, Input, NativeSelect, Stack, Text, Textarea, Timeline } from "@chakra-ui/react"
+import { IMaskInput } from "react-imask"
+import "../components/mascaras.css"
+import { normalizarTelefoneBrasil } from "../lib/telefone"
 import { LuCheck, LuCircle, LuClock } from "react-icons/lu"
 import { getSupabaseClient } from "../lib/supabase"
 import { POLOS_RETIRADA } from "../lib/polosRetirada"
@@ -193,6 +196,7 @@ function PortalSolicitante() {
   const [segundaViaAberta, setSegundaViaAberta] = useState("")
   const [mudancas, setMudancas] = useState({})
   const [novosDados, setNovosDados] = useState({})
+  const [poloSegundaVia, setPoloSegundaVia] = useState("")
 
   const atualizarDados = useCallback(async (cliente) => {
     const [pedidos, vias] = await Promise.all([
@@ -202,7 +206,7 @@ function PortalSolicitante() {
         .order("criado_em", { ascending: false }),
       cliente
         .from("solicitacoes_segundavia")
-        .select("id, solicitacao_id, status, criado_em, alteracoes, disponivel_em, entregue_em")
+        .select("id, solicitacao_id, status, criado_em, alteracoes, disponivel_em, entregue_em, polo_retirada")
         .order("criado_em", { ascending: false }),
     ])
     if (pedidos.error) throw pedidos.error
@@ -212,7 +216,7 @@ function PortalSolicitante() {
       // precisa mudar, sem quebrar a linha do tempo da segunda via.
       const viasSemAlteracoes = await cliente
         .from("solicitacoes_segundavia")
-        .select("id, solicitacao_id, status, criado_em")
+        .select("id, solicitacao_id, status, criado_em, alteracoes, disponivel_em, entregue_em")
         .order("criado_em", { ascending: false })
       if (viasSemAlteracoes.error) throw viasSemAlteracoes.error
       viasData = viasSemAlteracoes.data
@@ -333,15 +337,37 @@ function PortalSolicitante() {
     navigate("/login", { replace: true })
   }
 
-  const pedirSegundaVia = async (solicitacaoId) => {
+  const pedirSegundaVia = async (solicitacao) => {
+    const solicitacaoId = solicitacao.id
     if (!supabase || !userId) return
     setErro("")
     setAviso("")
+    if (!POLOS_RETIRADA.some((polo) => polo.value === poloSegundaVia)) {
+      setErro("Selecione o polo onde deseja retirar a segunda via.")
+      return
+    }
+    if (mudancas.numero) {
+      const emergencia = String(novosDados.telefoneEmergencia || "").trim()
+      const whatsapp = String(novosDados.whatsappContato || "").trim()
+      if (!emergencia && !whatsapp) {
+        setErro("Informe o novo telefone para emergências ou o novo WhatsApp de contato.")
+        return
+      }
+      if (emergencia && emergencia.replace(/\D/g, "").length < 10) {
+        setErro("Informe o telefone para emergências completo, com DDD.")
+        return
+      }
+      if (whatsapp && !normalizarTelefoneBrasil(whatsapp)) {
+        setErro("Informe o WhatsApp de contato completo, com DDD e o 9 na frente.")
+        return
+      }
+    }
     setAtualizando(solicitacaoId)
     try {
       const alteracoes = {
         oQueMudar: Object.keys(mudancas).filter((chave) => mudancas[chave]),
         novosDados,
+        poloRetirada: poloSegundaVia,
       }
       let { error: insertError } = await supabase
         .from("solicitacoes_segundavia")
@@ -350,7 +376,20 @@ function PortalSolicitante() {
           solicitante_user_id: userId,
           status: "pendente",
           alteracoes,
+          polo_retirada: poloSegundaVia,
         })
+      if (insertError && /polo_retirada/.test(insertError.message || "")) {
+        // Banco ainda sem a coluna do polo: o polo vai dentro de
+        // alteracoes e a equipe continua vendo a escolha.
+        ;({ error: insertError } = await supabase
+          .from("solicitacoes_segundavia")
+          .insert({
+            solicitacao_id: solicitacaoId,
+            solicitante_user_id: userId,
+            status: "pendente",
+            alteracoes,
+          }))
+      }
       if (insertError && /alteracoes/.test(insertError.message || "")) {
         // Banco ainda sem a coluna nova: registra o pedido sem as alterações
         // (a migration entra no lançamento) em vez de bloquear o cidadão.
@@ -452,7 +491,7 @@ function PortalSolicitante() {
                             <Text color="gray.600" fontSize="sm">Segunda via já em andamento.</Text>
                           ) : (
                             <Button colorPalette="green" variant={aberta ? "outline" : "solid"}
-                              onClick={() => { setSegundaViaAberta(aberta ? "" : sol.id); setMudancas({}); setNovosDados({}) }}>
+                              onClick={() => { setSegundaViaAberta(aberta ? "" : sol.id); setMudancas({}); setNovosDados({}); setPoloSegundaVia(dados.poloRetirada || "") }}>
                               {aberta ? "Fechar" : "Solicitar segunda via"}
                             </Button>
                           )}
@@ -470,19 +509,57 @@ function PortalSolicitante() {
                             <Text color="gray.600" fontSize="sm">
                               Só os campos do que você marcou ficam liberados. O restante continua como está, bloqueado.
                             </Text>
+                            <Field.Root w="full" minW="0">
+                              <Field.Label>Polo de preferência para retirada da carteirinha</Field.Label>
+                              <NativeSelect.Root>
+                                <NativeSelect.Field
+                                  name="poloRetiradaSegundaVia"
+                                  value={poloSegundaVia}
+                                  onChange={(event) => setPoloSegundaVia(event.target.value)}
+                                  required
+                                >
+                                  <option value="">Selecione um polo</option>
+                                  {POLOS_RETIRADA.map((polo) => (
+                                    <option key={polo.value} value={polo.value}>
+                                      {polo.label}
+                                    </option>
+                                  ))}
+                                </NativeSelect.Field>
+                                <NativeSelect.Indicator />
+                              </NativeSelect.Root>
+                              {poloSegundaVia && (
+                                <Text color="gray.600" fontSize="xs" overflowWrap="anywhere">
+                                  Retirada em: {POLOS_RETIRADA.find(
+                                    (polo) => polo.value === poloSegundaVia,
+                                  )?.label}
+                                </Text>
+                              )}
+                            </Field.Root>
                             {campoBloqueado("Nome (não muda)", (dados.nome || "").toLocaleUpperCase("pt-BR"))}
                             {campoBloqueado("CPF (não muda)", dados.cpf)}
                             {mudancas.numero && (
                               <>
                                 <Field.Root>
                                   <Field.Label>Novo telefone para emergências</Field.Label>
-                                  <Input inputMode="tel" placeholder={dados.telefoneEmergencia || ""}
-                                    onChange={(e) => setNovosDados((a) => ({ ...a, telefoneEmergencia: e.target.value }))} />
+                                  <IMaskInput
+                                    className="mascarados"
+                                    mask="(00) 90000 - 0000"
+                                    placeholder="(00) 00000 - 0000"
+                                    inputMode="tel"
+                                    value={novosDados.telefoneEmergencia || ""}
+                                    onAccept={(valor) => setNovosDados((a) => ({ ...a, telefoneEmergencia: valor }))}
+                                  />
                                 </Field.Root>
                                 <Field.Root>
                                   <Field.Label>Novo WhatsApp de contato</Field.Label>
-                                  <Input inputMode="tel" placeholder={dados.whatsappContato || ""}
-                                    onChange={(e) => setNovosDados((a) => ({ ...a, whatsappContato: e.target.value }))} />
+                                  <IMaskInput
+                                    className="mascarados"
+                                    mask="+55 (00) 00000 - 0000"
+                                    placeholder="+55 (00) 00000 - 0000"
+                                    inputMode="tel"
+                                    value={novosDados.whatsappContato || ""}
+                                    onAccept={(valor) => setNovosDados((a) => ({ ...a, whatsappContato: valor }))}
+                                  />
                                 </Field.Root>
                               </>
                             )}
@@ -508,8 +585,8 @@ function PortalSolicitante() {
                               </Field.Root>
                             )}
                             <Button colorPalette="green" loading={atualizando === sol.id}
-                              disabled={!Object.values(mudancas).some(Boolean)}
-                              onClick={() => pedirSegundaVia(sol.id)}>
+                              disabled={!Object.values(mudancas).some(Boolean) && poloSegundaVia === (dados.poloRetirada || "")}
+                              onClick={() => pedirSegundaVia(sol)}>
                               Enviar pedido de segunda via
                             </Button>
                           </Stack>
@@ -654,6 +731,11 @@ function PortalSolicitante() {
                               O que precisa mudar: {mudancasVia.join(", ")}
                             </Text>
                           )}
+                          <Text color="gray.600" fontSize="sm">
+                            Polo de retirada: {POLOS_RETIRADA.find(
+                              (opcao) => opcao.value === (via.polo_retirada || via.alteracoes?.poloRetirada || solicitacao.dados?.poloRetirada),
+                            )?.label || "Não informado; entre em contato com a equipe."}
+                          </Text>
                           {via.disponivel_em && (
                             <Text color="gray.600" fontSize="sm">
                               Disponível para retirada em {dataFormatada(via.disponivel_em)}

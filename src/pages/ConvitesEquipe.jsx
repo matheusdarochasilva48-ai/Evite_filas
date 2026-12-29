@@ -111,6 +111,7 @@ const filtrosStatus = [
   { value: "emitida", label: "Emitidas" },
   { value: "disponivel_para_retirada", label: "Disponíveis para retirada" },
   { value: "entregue", label: "Entregues" },
+  { value: "segunda_via", label: "Segunda via" },
   { value: "arquivadas", label: "Arquivadas" },
 ]
 
@@ -629,13 +630,19 @@ function ConvitesEquipe() {
   }
   const termoBusca = normalizarBusca(busca)
   const digitosBusca = apenasDigitos(busca)
+  const idsComSegundaVia = new Set(segundasVias.map((via) => via.solicitacaoId))
   const solicitacoesVisiveis = solicitacoes
     .filter((solicitacao) => filtroStatus === "arquivadas"
       ? Boolean(solicitacao.arquivadaEm)
-      : !solicitacao.arquivadaEm &&
-        (filtroStatus === "todas" || solicitacao.status === filtroStatus))
+      : filtroStatus === "segunda_via"
+        ? idsComSegundaVia.has(solicitacao.id)
+        : !solicitacao.arquivadaEm &&
+          (filtroStatus === "todas" || solicitacao.status === filtroStatus))
     .filter((solicitacao) => filtroTipo === "todos" || solicitacao.tipoCarteirinha === filtroTipo)
-    .filter((solicitacao) => filtroPolo === "todos" || solicitacao.poloRetirada === filtroPolo)
+    .filter((solicitacao) => filtroPolo === "todos" ||
+      solicitacao.poloRetirada === filtroPolo ||
+      segundasVias.some((via) => via.solicitacaoId === solicitacao.id &&
+        (via.poloRetirada || via.alteracoes?.poloRetirada) === filtroPolo))
     .filter((solicitacao) => filtroAcesso === "todos" ||
       (filtroAcesso === "ativado" ? solicitacao.vinculada : !solicitacao.vinculada))
     .filter((solicitacao) => !termoBusca ||
@@ -1159,7 +1166,9 @@ function ConvitesEquipe() {
         {solicitacoes.length > 0 && (
           <Flex gap="2" wrap={{ base: "nowrap", md: "wrap" }} overflowX={{ base: "auto", md: "visible" }} pb={{ base: "1", md: "0" }} maxW="100%" aria-label="Filtrar solicitações por status">
             {filtrosStatus.map((filtro) => {
-              const quantidade = filtro.value === "todas"
+              const quantidade = filtro.value === "segunda_via"
+                ? segundasVias.length
+                : filtro.value === "todas"
                 ? solicitacoes.filter((solicitacao) => !solicitacao.arquivadaEm).length
                 : filtro.value === "arquivadas"
                   ? solicitacoes.filter((solicitacao) => solicitacao.arquivadaEm).length
@@ -1954,11 +1963,16 @@ function ConvitesEquipe() {
                           Pedido sem alterações informadas (só reemissão) ou alterações ainda não carregadas do servidor.
                         </Text>
                       )}
-                      {novos.telefoneEmergencia && <Text color="gray.700">Novo telefone de emergência: {novos.telefoneEmergencia}</Text>}
-                      {novos.whatsappContato && <Text color="gray.700">Novo WhatsApp: {novos.whatsappContato}</Text>}
+                      {novos.telefoneEmergencia && <Text color="gray.700">Novo telefone de emergência: {formatarTelefoneBrasil(novos.telefoneEmergencia)}</Text>}
+                      {novos.whatsappContato && <Text color="gray.700">Novo WhatsApp: {formatarTelefoneBrasil(novos.whatsappContato)}</Text>}
                       {novos.novaFoto && <Text color="gray.700">Nova foto informada: {novos.novaFoto}</Text>}
                       {novos.novoLaudo && <Text color="gray.700">Novo laudo informado: {novos.novoLaudo}</Text>}
                       {novos.outrosDados && <Text color="gray.700">Descrição: {novos.outrosDados}</Text>}
+                      <Text color="gray.700">
+                        Polo de retirada da segunda via: {POLOS_RETIRADA.find(
+                          (polo) => polo.value === (via.poloRetirada || via.alteracoes?.poloRetirada || original?.poloRetirada),
+                        )?.label || "Não informado"}
+                      </Text>
                       <Text color="gray.600">
                         Solicitada em {new Intl.DateTimeFormat("pt-BR", {
                           dateStyle: "long",

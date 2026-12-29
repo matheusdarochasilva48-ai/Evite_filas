@@ -49,11 +49,18 @@ Deno.serve(async (request) => {
     return jsonResponse({ error: "Pedido ou status inválido." }, 400);
   }
 
-  const { data: atual, error: leituraError } = await supabase
+  let { data: atual, error: leituraError } = await supabase
     .from("solicitacoes_segundavia")
-    .select("status")
+    .select("status, solicitacao_id, polo_retirada, alteracoes")
     .eq("id", id)
     .maybeSingle();
+  if (leituraError && ["42703", "PGRST204"].includes(leituraError.code || "")) {
+    ({ data: atual, error: leituraError } = await supabase
+      .from("solicitacoes_segundavia")
+      .select("status, solicitacao_id, alteracoes")
+      .eq("id", id)
+      .maybeSingle());
+  }
   if (leituraError) {
     console.error(
       "Falha ao consultar status da segunda via:",
@@ -104,6 +111,32 @@ Deno.serve(async (request) => {
       error:
         "O status foi alterado por outra pessoa. Atualize a lista e tente novamente.",
     }, 409);
+  }
+
+  // Polo escolhido na segunda via passa a valer na solicitação ao
+  // aprovar, igual às demais mudanças aprovadas.
+  if (novoStatus === "aprovada") {
+    const poloEscolhido = atual.polo_retirada || atual.alteracoes?.poloRetirada;
+    if (["polo-1", "polo-2", "polo-3"].includes(poloEscolhido)) {
+      const { data: solicitacao, error: buscaError } = await supabase
+        .from("solicitacoes")
+        .select("dados")
+        .eq("id", atual.solicitacao_id)
+        .maybeSingle();
+      if (!buscaError && solicitacao) {
+        const { error: poloError } = await supabase
+          .from("solicitacoes")
+          .update({
+            dados: { ...(solicitacao.dados || {}), poloRetirada: poloEscolhido },
+          })
+          .eq("id", atual.solicitacao_id);
+        if (poloError) {
+          console.error("Falha ao atualizar polo da segunda via:", poloError.code);
+        }
+      } else if (buscaError) {
+        console.error("Falha ao buscar solicitação da segunda via:", buscaError.code);
+      }
+    }
   }
 
   return jsonResponse({ id: atualizada.id, status: atualizada.status });

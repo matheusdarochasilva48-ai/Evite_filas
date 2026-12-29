@@ -55,13 +55,13 @@ Deno.serve(async (request) => {
   // visível para a equipe acompanhar até a entrega.
   let { data: vias, error: viasError } = await supabase
     .from("solicitacoes_segundavia")
-    .select("id, solicitacao_id, status, criado_em, alteracoes, disponivel_em, entregue_em")
+    .select("id, solicitacao_id, status, criado_em, alteracoes, disponivel_em, entregue_em, polo_retirada")
     .order("criado_em", { ascending: false })
     .limit(100);
   if (viasError && ["42703", "PGRST204"].includes(viasError.code || "")) {
     ({ data: vias, error: viasError } = await supabase
       .from("solicitacoes_segundavia")
-      .select("id, solicitacao_id, status, criado_em, alteracoes")
+      .select("id, solicitacao_id, status, criado_em, alteracoes, disponivel_em, entregue_em")
       .order("criado_em", { ascending: false })
       .limit(100));
   }
@@ -271,6 +271,7 @@ Deno.serve(async (request) => {
       alteracoes: via.alteracoes || null,
       status: via.status,
       criadoEm: via.criado_em,
+      poloRetirada: via.polo_retirada || via.alteracoes?.poloRetirada || "",
       disponivelEm: via.disponivel_em || null,
       entregueEm: via.entregue_em || null,
     })),
