@@ -107,18 +107,26 @@ width: 100%;
   line-height: 1.25;
 }
 
-/* Rótulo longo: fica acima do campo, nunca sobreposto ao valor/placeholder. */
-.rotulo-flutuante .campo-rotulo-acima > .chakra-field__label {
+/* Rótulo longo: fica acima do campo, nunca sobreposto ao valor/placeholder.
+   Seletor reforçado para vencer a regra do rótulo flutuante de select/input
+   preenchido, que deslocava o título para cima, colado no campo anterior. */
+.rotulo-flutuante .chakra-field__root.campo-rotulo-acima {
+  gap: 0;
+}
+.rotulo-flutuante .chakra-field__root.campo-rotulo-acima > .chakra-field__label {
   position: static;
   transform: none;
   max-width: 100%;
   white-space: normal;
   overflow: visible;
+  margin: 0 0 0.375rem;
   padding: 0;
   background: transparent;
   color: inherit;
-  font-size: 0.95rem;
+  font-size: 0.9rem;
+  line-height: 1.25;
   font-weight: 600;
+  text-align: left;
 }
 .rotulo-flutuante .campo-rotulo-acima input::placeholder {
   color: #a1a1aa;

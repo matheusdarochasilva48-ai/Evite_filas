@@ -1343,7 +1343,7 @@ function FormularioBase({
                       </Stack>
                       
                     
-                      <Stack direction={{ base: "column", md: "row" }} gap="3" w="full" alignItems="stretch">
+                      <Stack direction={{ base: "column", md: "row" }} gap="3" w="full" mt="2" alignItems="stretch">
                         <Field.Root
                           className="campo-rotulo-acima"
                           flex="1"
@@ -1461,9 +1461,9 @@ function FormularioBase({
 
                       {(enderecoEncontrado || preencherEnderecoManual) && (
                         <Stack gap="3">
-                          <Stack direction={{ base: "column", md: "row" }} gap="3" w="full" alignItems="stretch">
+                          <Stack direction="row" gap="2" w="full" minW="0" alignItems="stretch">
                             <Field.Root
-                              flex="1.8"
+                              flex="1"
                               minW="0"
                               data-validation-field="rua"
                               invalid={Boolean(errosValidacao.rua)}
@@ -1476,51 +1476,46 @@ function FormularioBase({
                               />
                               {erroCampo("rua")}
                             </Field.Root>
-                            <Stack
-                              direction="row"
-                              w={{ base: "full", md: "auto" }}
-                              flex={{ base: "0 0 auto", md: "0 0 auto" }}
+                            <Field.Root
+                              flex="0 0 72px"
+                              w="72px"
                               minW="0"
-                              gap="2"
-                              alignItems="center"
+                              data-validation-field="numero"
+                              invalid={Boolean(errosValidacao.numero)}
                             >
-                              <Field.Root
-                                flex={{ base: "1", md: "0 0 150px" }}
-                                minW="0"
-                                data-validation-field="numero"
-                                invalid={Boolean(errosValidacao.numero)}
+                              <Field.Label>Nº</Field.Label>
+                              <Input
+                                id="numero"
+                                placeholder="Nº"
+                                aria-label="Número da casa"
+                                px="2"
+                                textAlign="center"
+                                value={formData.semNumero ? "S/N" : formData.numero}
+                                disabled={formData.semNumero}
+                                aria-invalid={Boolean(errosValidacao.numero)}
+                                onChange={(event) => atualizarCampo("numero", event.target.value)}
+                              />
+                              {erroCampo("numero")}
+                            </Field.Root>
+                            <Checkbox.Root
+                                checked={formData.semNumero}
+                                size="sm"
+                                flexShrink="0"
+                                whiteSpace="nowrap"
+                                alignSelf="center"
+                                px="2"
+                                py="2"
+                                borderWidth="1px"
+                                borderColor="gray.200"
+                                borderRadius="md"
+                                bg="gray.50"
+                                aria-label="Marcar endereço sem número; exibir S/N na carteirinha"
+                                onCheckedChange={atualizarOpcaoSemNumero}
                               >
-                                <Field.Label>Nº da casa</Field.Label>
-                                <Input
-                                  id="numero"
-                                  placeholder="Nº da casa"
-                                  value={formData.semNumero ? "S/N" : formData.numero}
-                                  disabled={formData.semNumero}
-                                  aria-invalid={Boolean(errosValidacao.numero)}
-                                  onChange={(event) => atualizarCampo("numero", event.target.value)}
-                                />
-                                {erroCampo("numero")}
-                              </Field.Root>
-                              <Checkbox.Root
-                                  checked={formData.semNumero}
-                                  size="sm"
-                                  flexShrink="0"
-                                  whiteSpace="nowrap"
-                                  alignSelf="center"
-                                  px="2"
-                                  py="2"
-                                  borderWidth="1px"
-                                  borderColor="gray.200"
-                                  borderRadius="md"
-                                  bg="gray.50"
-                                  aria-label="Marcar endereço sem número; exibir S/N na carteirinha"
-                                  onCheckedChange={atualizarOpcaoSemNumero}
-                                >
-                                  <Checkbox.HiddenInput />
-                                  <Checkbox.Control />
-                                  <Checkbox.Label>Sem número</Checkbox.Label>
-                                </Checkbox.Root>
-                            </Stack>
+                                <Checkbox.HiddenInput />
+                                <Checkbox.Control />
+                                <Checkbox.Label>Sem número</Checkbox.Label>
+                              </Checkbox.Root>
                           </Stack>
                           <Stack direction="row" gap="3" w="full" alignItems="flex-start">
                             <Field.Root
@@ -1582,6 +1577,8 @@ function FormularioBase({
                         className="campo-rotulo-acima"
                         w="full"
                         minW="0"
+                        mt="2"
+                        gap="0"
                         data-validation-field="poloRetirada"
                         invalid={Boolean(errosValidacao.poloRetirada)}
                       >
