@@ -94,7 +94,7 @@ Deno.serve(async (request) => {
     dadosAtualizacao.entregue_em = new Date().toISOString();
     dadosAtualizacao.entregue_por = user?.id ?? null;
   }
-  const precisaDadosGirassol = atual.tipo_carteirinha === "girassol" &&
+  const precisaDadosGirassol = (atual.tipo_carteirinha === "girassol" || atual.tipo_carteirinha === "ciptea") &&
     (novoStatus === "aprovada" || atualizacaoDeCartao);
   if (precisaDadosGirassol) {
     const cidsAprovados = typeof body.cidsAprovados === "string"

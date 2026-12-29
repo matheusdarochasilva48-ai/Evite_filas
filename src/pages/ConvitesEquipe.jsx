@@ -7,6 +7,27 @@ import { formatarTelefoneBrasil } from "../lib/telefone"
 import { POLOS_RETIRADA } from "../lib/polosRetirada"
 import { CONDICOES_GIRASSOL } from "../lib/condicoesGirassol"
 
+const CIDS_CIPTEA = [
+  { cid: "F84", descricao: "Transtornos globais do desenvolvimento" },
+  { cid: "F84.0", descricao: "Autismo infantil" },
+  { cid: "F84.1", descricao: "Autismo atípico" },
+  { cid: "F84.2", descricao: "Síndrome de Rett" },
+  { cid: "F84.3", descricao: "Outro transtorno desintegrativo da infância" },
+  { cid: "F84.4", descricao: "Transtorno com hipercinesia associada a retardo mental e movimentos estereotipados" },
+  { cid: "F84.5", descricao: "Síndrome de Asperger" },
+  { cid: "F84.8", descricao: "Outros transtornos globais do desenvolvimento" },
+  { cid: "F84.9", descricao: "Transtorno global do desenvolvimento não especificado" },
+  { cid: "6A02", descricao: "Transtorno do espectro autista (CID-11)" },
+  { cid: "6A02.0", descricao: "TEA sem deficiência intelectual e com linguagem funcional leve ou ausente (CID-11)" },
+  { cid: "6A02.1", descricao: "TEA com deficiência intelectual e linguagem funcional leve ou ausente (CID-11)" },
+  { cid: "6A02.2", descricao: "TEA sem deficiência intelectual e com linguagem funcional prejudicada (CID-11)" },
+  { cid: "6A02.3", descricao: "TEA com deficiência intelectual e linguagem funcional prejudicada (CID-11)" },
+  { cid: "6A02.4", descricao: "TEA sem deficiência intelectual e com ausência de linguagem funcional (CID-11)" },
+  { cid: "6A02.5", descricao: "TEA com deficiência intelectual e ausência de linguagem funcional (CID-11)" },
+  { cid: "6A02.Y", descricao: "Outro TEA especificado (CID-11)" },
+  { cid: "6A02.Z", descricao: "TEA não especificado (CID-11)" },
+]
+
 const rotulosStatus = {
   pendente: "Pendente",
   recebida: "Recebida",
@@ -406,8 +427,9 @@ function ConvitesEquipe() {
   }
 
   const abrirAprovacao = (solicitacao) => {
-    setCidsAprovados(solicitacao.cidsAprovados || "")
-    setCondicaoAprovada(solicitacao.condicaoAprovada || "")
+    const ciptea = solicitacao.tipoCarteirinha === "ciptea"
+    setCidsAprovados(solicitacao.cidsAprovados || (ciptea ? "F84" : ""))
+    setCondicaoAprovada(solicitacao.condicaoAprovada || (ciptea ? "Transtorno do Espectro Autista (TEA)" : ""))
     const conhecida = CONDICOES_GIRASSOL.find(
       (item) => item.cid === String(solicitacao.cidsAprovados || "").trim().toUpperCase(),
     )
@@ -420,11 +442,7 @@ function ConvitesEquipe() {
   }
 
   const aprovarSolicitacao = (solicitacao) => {
-    if (solicitacao.tipoCarteirinha === "girassol") {
-      abrirAprovacao(solicitacao)
-      return
-    }
-    alterarStatus("solicitacao", solicitacao.id, "aprovada")
+    abrirAprovacao(solicitacao)
   }
 
   const salvarDadosCarteirinha = async () => {
@@ -835,14 +853,14 @@ function ConvitesEquipe() {
                     </Link>
                   </Button>
                 )}
-                {!solicitacao.arquivadaEm && solicitacao.tipoCarteirinha === "girassol" &&
+                {!solicitacao.arquivadaEm &&
                   ["aprovada", "emitida", "disponivel_para_retirada"].includes(solicitacao.status) && (
                     <Button
                       variant="outline"
                       onClick={() => abrirAprovacao(solicitacao)}
                       disabled={excluindo === solicitacao.id}
                     >
-                      Editar CID(s) e condição
+                      Editar CID
                     </Button>
                   )}
                 {(solicitacao.arquivadaEm ? [] : acoesPedido[solicitacao.status] || []).map((acao) => (
@@ -1333,8 +1351,8 @@ function ConvitesEquipe() {
                 <Dialog.Header>
                   <Dialog.Title>
                     {solicitacaoAprovacao?.status === "em_analise"
-                      ? "Aprovar carteirinha Girassol"
-                      : "Dados aprovados da carteirinha Girassol"}
+                      ? `Aprovar carteirinha ${solicitacaoAprovacao?.tipoCarteirinha === "ciptea" ? "CIPTEA" : "Girassol"}`
+                      : `Dados aprovados da carteirinha ${solicitacaoAprovacao?.tipoCarteirinha === "ciptea" ? "CIPTEA" : "Girassol"}`}
                   </Dialog.Title>
                 </Dialog.Header>
                 <Dialog.Body>
@@ -1343,6 +1361,29 @@ function ConvitesEquipe() {
                       Após conferir o laudo, informe os CID(s) e a condição que
                       devem aparecer na carteirinha.
                     </Text>
+                    {solicitacaoAprovacao?.tipoCarteirinha === "ciptea" ? (
+                      <Field.Root>
+                        <Field.Label>CID conforme o laudo</Field.Label>
+                        <NativeSelect.Root>
+                          <NativeSelect.Field
+                            value={cidsAprovados}
+                            onChange={(event) => setCidsAprovados(event.target.value)}
+                            aria-label="Selecionar CID da carteirinha CIPTEA"
+                          >
+                            {CIDS_CIPTEA.map((item) => (
+                              <option key={item.cid} value={item.cid}>
+                                CID {item.cid} — {item.descricao}
+                              </option>
+                            ))}
+                          </NativeSelect.Field>
+                          <NativeSelect.Indicator />
+                        </NativeSelect.Root>
+                        <Text color="gray.600" fontSize="sm">
+                          Escolha o F84, a variação dele ou o 6A02 da CID-11, exatamente como está no laudo. É esse CID que sai impresso na carteirinha.
+                        </Text>
+                      </Field.Root>
+                    ) : (
+                    <>
                     <Field.Root>
                       <Field.Label>Condição conforme o laudo</Field.Label>
                       <NativeSelect.Root>
@@ -1402,6 +1443,8 @@ function ConvitesEquipe() {
                           </Text>
                         </Field.Root>
                       </>
+                    )}
+                    </>
                     )}
                     <Checkbox.Root
                       checked={incluirValidade}

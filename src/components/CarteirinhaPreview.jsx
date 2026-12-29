@@ -207,7 +207,7 @@ function CarteirinhaPreview({
   const camposFrente = tipo === "ciptea"
     ? [
         { nome: "usuario", valor: (dados.nome || "Nome do usuário").toLocaleUpperCase("pt-BR"), classe: "carteirinha-preview-name", posicao: { left: "5%", top: "48.7%", width: "90%", textAlign: "center" } },
-        { nome: "cid", valor: "F84", posicao: { left: "7.3%", top: "60%", width: "20.5%" } },
+        { nome: "cid", valor: dados.cidsAprovados || "F84", posicao: { left: "7.3%", top: "60%", width: "20.5%" } },
         { nome: "sangue", valor: dados.tipoSanguineo || "Fator RH", posicao: { left: "34.2%", top: "60%", width: "16.5%" } },
         { nome: "cpf", valor: dados.cpf || "CPF", posicao: { left: "55.2%", top: "60%", width: "37.5%" } },
         { nome: "nascimento", valor: localEData, posicao: { left: "7.3%", top: "68.4%", width: "85.5%" } },
