@@ -964,22 +964,22 @@ function ConvitesEquipe() {
   return (
     <Flex minH="100vh" bg="gray.50" justifyContent="center" p={{ base: 4, md: 8 }}>
       <Stack w="full" maxW="4xl" gap="5">
-        <Flex justifyContent="space-between" alignItems="center" gap="3" wrap="wrap">
-          <Stack gap="0">
-            <Text textStyle="2xl" fontWeight="bold">Fila de solicitações</Text>
-            <Text color="gray.600">
-              Novas solicitações aparecem automaticamente enquanto esta tela estiver aberta, das mais recentes para as mais antigas. O convite de acesso ao portal é gerado manualmente em cada cartão, quando o solicitante ainda não ativou a conta.
-            </Text>
-          </Stack>
-          <Stack gap="1" alignItems="flex-end" flexShrink="0" maxW="full">
-            {nomeExibicaoSalvo && (
-              <Text fontWeight="semibold" textAlign="right" overflowWrap="anywhere">
-                {nomeExibicaoSalvo}
-              </Text>
-            )}
-            <Button variant="outline" onClick={sair}>Sair</Button>
-          </Stack>
-        </Flex>
+        <Stack gap="2">
+          <Flex justifyContent="space-between" alignItems="center" gap="3" wrap="wrap" w="full">
+            <Text textStyle="2xl" fontWeight="bold" flexShrink="0">Fila de solicitações</Text>
+            <Flex alignItems="center" justifyContent="flex-end" gap="3" flex="1 1 auto" minW="0" marginLeft="auto">
+              {nomeExibicaoSalvo && (
+                <Text fontWeight="semibold" textAlign="right" overflowWrap="anywhere" minW="0">
+                  {nomeExibicaoSalvo}
+                </Text>
+              )}
+              <Button variant="outline" onClick={sair} flexShrink="0">Sair</Button>
+            </Flex>
+          </Flex>
+          <Text color="gray.600">
+            Novas solicitações aparecem automaticamente enquanto esta tela estiver aberta, das mais recentes para as mais antigas. O convite de acesso ao portal é gerado manualmente em cada cartão, quando o solicitante ainda não ativou a conta.
+          </Text>
+        </Stack>
 
         {erro && <Text color="red.600" role="alert">{erro}</Text>}
         {aviso && <Text color="green.700" role="status">{aviso}</Text>}
