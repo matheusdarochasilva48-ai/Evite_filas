@@ -24,6 +24,15 @@ function formatarDataNascimento(valor) {
   return new Intl.DateTimeFormat("pt-BR").format(data)
 }
 
+// Valor longo no campo branco: fonte um pouco menor para caber sem
+// cortar nem sobrepor (nome/endereço compridos).
+function classePorTamanho(valor, limiteLongo, limiteMuitoLongo) {
+  const tamanho = String(valor || "").length
+  if (tamanho > limiteMuitoLongo) return "carteirinha-preview-field-muito-longo"
+  if (tamanho > limiteLongo) return "carteirinha-preview-field-longo"
+  return ""
+}
+
 function montarEndereco(dados) {
   return [
     dados.rua && `${dados.rua}${dados.semNumero ? ", S/N" : dados.numero ? `, ${dados.numero}` : ""}`,
@@ -233,17 +242,17 @@ function CarteirinhaPreview({
   const localEData = `${localNascimento} • ${formatarDataNascimento(dados.nascimento)}`
   const camposFrente = tipo === "ciptea"
     ? [
-        { nome: "usuario", valor: (dados.nome || "Nome do usuário").toLocaleUpperCase("pt-BR"), classe: "carteirinha-preview-name", posicao: { left: "5%", top: "48.7%", width: "90%", textAlign: "center" } },
-        { nome: "cid", valor: dados.cidsAprovados || "F84", posicao: { left: "7.3%", top: "60%", width: "20.5%" } },
+        { nome: "usuario", valor: (dados.nome || "Nome do usuário").toLocaleUpperCase("pt-BR"), classe: `carteirinha-preview-name ${String(dados.nome || "").length > 26 ? "carteirinha-preview-name-longo" : ""}`, posicao: { left: "5%", top: "48.7%", width: "90%", textAlign: "center" } },
+        { nome: "cid", valor: dados.cidsAprovados || "F84", classe: classePorTamanho(dados.cidsAprovados, 8, 14), posicao: { left: "7.3%", top: "60%", width: "20.5%" } },
         { nome: "sangue", valor: dados.tipoSanguineo || "Fator RH", posicao: { left: "34.2%", top: "60%", width: "16.5%" } },
         { nome: "cpf", valor: dados.cpf || "CPF", posicao: { left: "55.2%", top: "60%", width: "37.5%" } },
-        { nome: "nascimento", valor: localEData, posicao: { left: "7.3%", top: "68.4%", width: "85.5%" } },
+        { nome: "nascimento", valor: localEData, classe: classePorTamanho(localEData, 34, 46), posicao: { left: "7.3%", top: "68.4%", width: "85.5%" } },
       ]
     : [
-        { nome: "usuario", valor: (dados.nome || "Nome do usuário").toLocaleUpperCase("pt-BR"), classe: "carteirinha-preview-name", posicao: { left: "5%", top: "48.7%", width: "90%", textAlign: "center" } },
-        { nome: "cid", valor: dados.cidsAprovados || "A validar", posicao: { left: "7.3%", top: "60.7%", width: "33%" } },
-        { nome: "condicao", valor: dados.condicaoAprovada || "Após análise do laudo", posicao: { left: "47.4%", top: "60.7%", width: "44.5%" } },
-        { nome: "nascimento", valor: localEData, posicao: { left: "7.3%", top: "68.4%", width: "62.5%" } },
+        { nome: "usuario", valor: (dados.nome || "Nome do usuário").toLocaleUpperCase("pt-BR"), classe: `carteirinha-preview-name ${String(dados.nome || "").length > 26 ? "carteirinha-preview-name-longo" : ""}`, posicao: { left: "5%", top: "48.7%", width: "90%", textAlign: "center" } },
+        { nome: "cid", valor: dados.cidsAprovados || "A validar", classe: classePorTamanho(dados.cidsAprovados, 14, 22), posicao: { left: "7.3%", top: "60.7%", width: "33%" } },
+        { nome: "condicao", valor: dados.condicaoAprovada || "Após análise do laudo", classe: classePorTamanho(dados.condicaoAprovada, 18, 28), posicao: { left: "47.4%", top: "60.7%", width: "44.5%" } },
+        { nome: "nascimento", valor: localEData, classe: classePorTamanho(localEData, 24, 34), posicao: { left: "7.3%", top: "68.4%", width: "62.5%" } },
         { nome: "sangue", valor: dados.tipoSanguineo || "Fator RH", posicao: { left: "75.2%", top: "68.4%", width: "16.5%" } },
         { nome: "cpf", valor: dados.cpf || "CPF", posicao: { left: "7.3%", top: "77.2%", width: "33.5%" } },
         // Validade opcional: só aparece quando a equipe incluiu na análise.
@@ -253,8 +262,8 @@ function CarteirinhaPreview({
       ]
 
   const camposVerso = [
-    { nome: "responsavel", valor: dados.responsavelNome || "Nome completo", posicao: { left: "7.3%", top: "21%", width: "85.5%" } },
-    { nome: "endereco", valor: montarEndereco(dados), classe: "carteirinha-preview-address", posicao: { left: "7.3%", top: "30%", width: "85.5%", height: "12%" } },
+    { nome: "responsavel", valor: dados.responsavelNome || "Nome completo", classe: classePorTamanho(dados.responsavelNome, 30, 42), posicao: { left: "7.3%", top: "21%", width: "85.5%" } },
+    { nome: "endereco", valor: montarEndereco(dados), classe: `carteirinha-preview-address ${classePorTamanho(montarEndereco(dados), 95, 130)}`, posicao: { left: "7.3%", top: "30%", width: "85.5%", height: "12%" } },
     { nome: "cpf", valor: dados.responsavelCpf || "CPF do responsável", posicao: { left: "7.3%", top: "43.2%", width: "56%" } },
     { nome: "telefone", valor: dados.telefoneEmergencia || "Telefone para emergências", classe: "carteirinha-preview-phone", posicao: { left: "10%", top: "82.4%", width: "80%", textAlign: "center" } },
   ]
