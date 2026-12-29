@@ -489,8 +489,11 @@ function PortalSolicitante() {
                   <Timeline.Root size="md">
                     {etapasProcesso.map((etapa, indice) => {
                       const atual = indice === etapaAtual
+                      // Etapa atingida/marcada já é concluída (verde).
+                      // Só ficam "em andamento": recebendo anexos, análise
+                      // em curso e recusada (pendência a resolver).
                       const concluida = indice < etapaAtual ||
-                        (solicitacao.status === "entregue" && atual)
+                        (atual && !["enviando_anexos", "em_analise", "recusada"].includes(solicitacao.status))
                       const recusadaAtual = solicitacao.status === "recusada" && atual
                       const estadoEtapa = concluida ? "concluida" : atual ? "andamento" : "pendente"
                       const descricao = recusadaAtual

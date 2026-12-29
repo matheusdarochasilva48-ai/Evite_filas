@@ -165,6 +165,7 @@ function CarteirinhaOficial() {
               ajusteFoto={cartao.solicitacao.dados.ajusteFoto}
               modoOficial
               marcaDagua={!ehEquipe}
+              previaSegura={!ehEquipe}
               qrValue={cartao.qrUrl}
             />
           </>

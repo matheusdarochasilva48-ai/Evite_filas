@@ -46,6 +46,7 @@ function CardFace({
   mostrarMarcaDagua = true,
   ajustavel = true,
   campos,
+  coberturas = [],
   className = "",
   ariaHidden = false,
 }) {
@@ -169,9 +170,29 @@ function CardFace({
         <Box
           key={campo.nome}
           className={`carteirinha-preview-field ${campo.classe || ""}`}
-          style={campo.posicao}
+          style={{ ...campo.posicao, zIndex: 2 }}
         >
           {campo.valor}
+        </Box>
+      ))}
+      {coberturas.map((cobertura) => (
+        <Box
+          key={cobertura.nome}
+          aria-hidden="true"
+          style={{
+            position: "absolute",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            color: "#fff",
+            fontWeight: 700,
+            fontSize: "clamp(10px, 3.5cqw, 16px)",
+            textAlign: "center",
+            zIndex: 1,
+            ...cobertura.posicao,
+          }}
+        >
+          Oculto na prévia
         </Box>
       ))}
       {mostrarMarcaDagua && (
@@ -197,9 +218,15 @@ function CarteirinhaPreview({
   onAjusteFotoChange,
   modoOficial = false,
   marcaDagua = false,
+  previaSegura = false,
   qrValue = "",
 }) {
   const [ladoVisivel, setLadoVisivel] = useState("frente")
+  // Prévia do solicitante: blocos opacos sobre assinatura do secretário,
+  // símbolo da secretaria/prefeitura e faixa da lei (arte é imagem única).
+  const usarPreviaSegura = previaSegura || !modoOficial
+  const frenteExibida = frenteSrc
+  const versoExibido = versoSrc
   const localNascimento = [dados.naturalidadeCidade, dados.naturalidadeUf]
     .filter(Boolean)
     .join(" - ") || "Naturalidade"
@@ -232,6 +259,23 @@ function CarteirinhaPreview({
     { nome: "telefone", valor: dados.telefoneEmergencia || "Telefone para emergências", classe: "carteirinha-preview-phone", posicao: { left: "10%", top: "82.4%", width: "80%", textAlign: "center" } },
   ]
 
+  const corCobertura = tipo === "ciptea" ? "#074da2" : "#148c3c"
+  const coberturasFrente = !usarPreviaSegura ? [] : tipo === "ciptea"
+    ? [
+        { nome: "logo-secretaria", posicao: { left: "0", top: "73%", width: "100%", height: "14.5%", background: corCobertura } },
+        { nome: "lei", posicao: { left: "0", top: "87.5%", width: "100%", height: "12.5%", background: corCobertura } },
+      ]
+    : [
+        { nome: "logo-secretaria", posicao: { left: "39%", top: "72.5%", width: "61%", height: "8.5%", background: corCobertura } },
+        { nome: "lei", posicao: { left: "0", top: "87.5%", width: "100%", height: "12.5%", background: corCobertura } },
+      ]
+  const coberturasVerso = !usarPreviaSegura ? [] : [
+    { nome: "logo", posicao: { left: "64%", top: "38.5%", width: "36%", height: "8.5%", background: corCobertura } },
+    { nome: "secretaria", posicao: { left: "0", top: "48%", width: "100%", height: "8.5%", background: corCobertura } },
+    { nome: "assinatura", posicao: { left: "0", top: "57%", width: "69%", height: "17.5%", background: corCobertura } },
+    { nome: "lei", posicao: { left: "0", top: "87.5%", width: "100%", height: "12.5%", background: corCobertura } },
+  ]
+
   if (modoOficial) {
     const ajusteFinalFoto = ajusteFoto || { x: 50, y: 50, zoom: 1 }
     return (
@@ -242,7 +286,7 @@ function CarteirinhaPreview({
         <Box className="carteirinha-oficial-pages">
           <CardFace
             className="carteirinha-oficial-page"
-            src={frenteSrc}
+            src={frenteExibida}
             alt="Frente da carteirinha"
             fotoSrc={fotoSrc}
             ajusteFoto={ajusteFinalFoto}
@@ -250,14 +294,16 @@ function CarteirinhaPreview({
             mostrarMarcaDagua={marcaDagua}
             ajustavel={false}
             campos={camposFrente}
+            coberturas={coberturasFrente}
           />
           <CardFace
             className="carteirinha-oficial-page"
-            src={versoSrc}
+            src={versoExibido}
             alt="Verso da carteirinha"
             qrValue={qrValue}
             mostrarMarcaDagua={marcaDagua}
             campos={camposVerso}
+            coberturas={coberturasVerso}
           />
         </Box>
       </Box>
@@ -300,21 +346,23 @@ function CarteirinhaPreview({
           >
             <CardFace
               className="carteirinha-preview-flip-side carteirinha-preview-flip-front"
-              src={frenteSrc}
+              src={frenteExibida}
               alt="Frente da carteirinha"
               fotoSrc={fotoSrc}
               ajusteFoto={ajusteFoto}
               onAjusteFotoChange={onAjusteFotoChange}
               mostrarFoto
               campos={camposFrente}
+            coberturas={coberturasFrente}
               ariaHidden={ladoVisivel !== "frente"}
             />
             <CardFace
               className="carteirinha-preview-flip-side carteirinha-preview-flip-back"
-              src={versoSrc}
+              src={versoExibido}
               alt="Verso da carteirinha"
               mostrarQrPendente
               campos={camposVerso}
+            coberturas={coberturasVerso}
               ariaHidden={ladoVisivel !== "verso"}
             />
           </Box>
