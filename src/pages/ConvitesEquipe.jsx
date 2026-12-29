@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { Box, Button, Card, Checkbox, Dialog, Field, Flex, IconButton, Image, Input, NativeSelect, Portal, Stack, Text } from "@chakra-ui/react"
 import { Link } from "react-router-dom"
-import { LuCopy } from "react-icons/lu"
+import { LuCopy, LuX } from "react-icons/lu"
 import { getSupabaseClient } from "../lib/supabase"
 import { formatarTelefoneBrasil } from "../lib/telefone"
 import { POLOS_RETIRADA } from "../lib/polosRetirada"
@@ -1038,7 +1038,17 @@ function ConvitesEquipe() {
         {convite && (
           <Card.Root borderColor="blue.300" borderWidth="1px">
             <Card.Header>
-              <Card.Title>Convite gerado</Card.Title>
+              <Flex alignItems="flex-start" justifyContent="space-between" gap="2">
+                <Card.Title>Convite gerado</Card.Title>
+                <IconButton
+                  size="sm"
+                  variant="ghost"
+                  aria-label="Fechar convite gerado"
+                  onClick={() => setConvite(null)}
+                >
+                  <LuX />
+                </IconButton>
+              </Flex>
               <Card.Description>
                 Confira o destinatário antes de enviar. O código é exibido somente agora.
                 A solicitação continua na lista abaixo; o convite serve apenas para
@@ -1112,9 +1122,14 @@ function ConvitesEquipe() {
               </Stack>
             </Card.Body>
             <Card.Footer>
-              <Button colorPalette="blue" onClick={copiarMensagem}>
-                Copiar mensagem para envio manual
-              </Button>
+              <Flex gap="2" wrap="wrap">
+                <Button colorPalette="blue" onClick={copiarMensagem}>
+                  Copiar mensagem para envio manual
+                </Button>
+                <Button variant="outline" onClick={() => setConvite(null)}>
+                  Fechar
+                </Button>
+              </Flex>
             </Card.Footer>
           </Card.Root>
         )}
