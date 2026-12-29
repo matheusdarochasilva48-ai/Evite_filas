@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { Box, Button, Flex, Spinner, Stack, Text } from "@chakra-ui/react"
 import cipteaFrente from "../assets/Ciptea frente.png"
@@ -35,6 +35,50 @@ function CarteirinhaOficial() {
   const [ehEquipe, setEhEquipe] = useState(false)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState("")
+  const [gerandoPdf, setGerandoPdf] = useState(false)
+  const [erroPdf, setErroPdf] = useState("")
+  const cartaoRef = useRef(null)
+
+  // Baixa o PDF de verdade pelo navegador (frente e verso, 54 × 85,4 mm
+  // cada página, mesmo tamanho da impressão), sem abrir a janela de
+  // impressão. As bibliotecas são carregadas só ao clicar.
+  const salvarPdf = async () => {
+    if (!cartao || gerandoPdf) return
+    setGerandoPdf(true)
+    setErroPdf("")
+    try {
+      const faces = cartaoRef.current?.querySelectorAll(".carteirinha-oficial-page")
+      if (!faces || faces.length !== 2) {
+        throw new Error("faces-nao-encontradas")
+      }
+      const [{ toPng }, { jsPDF }] = await Promise.all([
+        import("html-to-image"),
+        import("jspdf"),
+      ])
+      const imagens = []
+      for (const face of faces) {
+        imagens.push(await toPng(face, { pixelRatio: 4, cacheBust: true }))
+      }
+      const pdf = new jsPDF({
+        unit: "mm",
+        format: [54, 85.4],
+        orientation: "portrait",
+      })
+      imagens.forEach((imagem, indice) => {
+        if (indice > 0) pdf.addPage([54, 85.4], "portrait")
+        pdf.addImage(imagem, "PNG", 0, 0, 54, 85.4)
+      })
+      pdf.save(
+        `carteirinha-${cartao.solicitacao.tipoCarteirinha}-${cartao.solicitacao.protocolo}.pdf`,
+      )
+    } catch {
+      setErroPdf(
+        "Não foi possível gerar o PDF agora. Tente de novo; se continuar, use o botão Imprimir e escolha “Salvar como PDF” na janela de impressão.",
+      )
+    } finally {
+      setGerandoPdf(false)
+    }
+  }
 
   useEffect(() => {
     let ativo = true
@@ -110,12 +154,9 @@ function CarteirinhaOficial() {
                 <Button
                   variant="outline"
                   colorPalette="blue"
-                  onClick={() => {
-                    const tituloAnterior = document.title
-                    document.title = `carteirinha-${cartao.solicitacao.tipoCarteirinha}-${cartao.solicitacao.protocolo}`
-                    window.print()
-                    document.title = tituloAnterior
-                  }}
+                  onClick={salvarPdf}
+                  loading={gerandoPdf}
+                  loadingText="Gerando PDF..."
                 >
                   Salvar como PDF
                 </Button>
@@ -137,9 +178,9 @@ function CarteirinhaOficial() {
               <Text color="gray.600" fontSize="sm">
                 Para imprimir no tamanho certo, use escala 100% (sem “ajustar à
                 página”), margens “Nenhuma” e ative “Gráficos de fundo”. Frente e
-                verso saem em páginas verticais de 54 × 85,4 mm. No botão
-                “Salvar como PDF”, escolha esse destino na janela que abre; o
-                arquivo já vem nomeado com o tipo e o protocolo.
+                verso saem em páginas verticais de 54 × 85,4 mm. O botão
+                “Salvar como PDF” baixa o arquivo direto pelo navegador, já
+                nomeado com o tipo e o protocolo.
               </Text>
             ) : (
               <Text color="gray.600" fontSize="sm">
@@ -156,6 +197,8 @@ function CarteirinhaOficial() {
                 não compartilhe foto da carteirinha nem o link desta página.
               </Text>
             </Box>
+            {erroPdf && <Text color="red.600" role="alert">{erroPdf}</Text>}
+            <Box ref={cartaoRef}>
             <CarteirinhaPreview
               tipo={cartao.solicitacao.tipoCarteirinha}
               frenteSrc={imagens.frente}
@@ -168,6 +211,7 @@ function CarteirinhaOficial() {
               previaSegura={!ehEquipe}
               qrValue={cartao.qrUrl}
             />
+            </Box>
           </>
         )}
         {cartao && !imagens && (
