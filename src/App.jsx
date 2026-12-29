@@ -9,6 +9,7 @@ import AtivarConta from "./pages/AtivarConta"
 import PortalSolicitante from "./pages/PortalSolicitante"
 import ConvitesEquipe from "./pages/ConvitesEquipe"
 import CarteirinhaOficial from "./pages/CarteirinhaOficial"
+import DefinirSenha from "./pages/DefinirSenha"
 function App() {
   // Aviso só no build de teste (VITE_AMBIENTE_TESTE=1): o preview aponta
   // para o banco real, então nada de solicitação real nem mudar status.
@@ -43,6 +44,7 @@ function App() {
         <Route path="/ativar" element={<AtivarConta />} />
         <Route path="/portal" element={<PortalSolicitante />} />
         <Route path="/equipe/convites" element={<ConvitesEquipe />} />
+        <Route path="/definir-senha" element={<DefinirSenha />} />
         <Route path="/carteirinha/:id" element={<CarteirinhaOficial />} />
         {/*<Route path="/Estudos" element={<Estudos />} />*/}
       </Routes>
