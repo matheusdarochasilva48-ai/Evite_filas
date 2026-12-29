@@ -90,10 +90,13 @@ const rotulosSegundaVia = {
   aprovada: "Aprovada",
   recusada: "Recusada",
   emitida: "Emitida",
+  disponivel_para_retirada: "Disponível para retirada",
+  entregue: "Entregue",
 }
 
 // Linha do tempo própria da segunda via. Status reais no banco:
-// pendente -> em_analise -> aprovada -> emitida (ou recusada).
+// pendente -> em_analise -> aprovada -> emitida ->
+// disponivel_para_retirada -> entregue (ou recusada).
 const etapasSegundaVia = [
   {
     status: "pendente",
@@ -130,6 +133,24 @@ const etapasSegundaVia = [
       concluida: "A segunda via está impressa: a equipe já marcou esta etapa como emitida.",
     },
   },
+  {
+    status: "disponivel_para_retirada",
+    titulo: "Disponível para retirada",
+    descricoes: {
+      pendente: "Depois da emissão, a segunda via fica disponível para retirada no polo escolhido.",
+      andamento: "A segunda via ficou disponível para retirada no polo escolhido.",
+      concluida: "A segunda via ficou disponível para retirada no polo escolhido.",
+    },
+  },
+  {
+    status: "entregue",
+    titulo: "Segunda via entregue",
+    descricoes: {
+      pendente: "Esta etapa é marcada quando a segunda via é retirada.",
+      andamento: "A segunda via já foi retirada. Guarde bem e apresente quando for solicitado.",
+      concluida: "A segunda via já foi retirada. Guarde bem e apresente quando for solicitado.",
+    },
+  },
 ]
 
 const indiceEtapaSegundaVia = {
@@ -138,6 +159,8 @@ const indiceEtapaSegundaVia = {
   recusada: 1,
   aprovada: 2,
   emitida: 3,
+  disponivel_para_retirada: 4,
+  entregue: 5,
 }
 
 const rotulosMudancaSegundaVia = {
@@ -179,7 +202,7 @@ function PortalSolicitante() {
         .order("criado_em", { ascending: false }),
       cliente
         .from("solicitacoes_segundavia")
-        .select("id, solicitacao_id, status, criado_em, alteracoes")
+        .select("id, solicitacao_id, status, criado_em, alteracoes, disponivel_em, entregue_em")
         .order("criado_em", { ascending: false }),
     ])
     if (pedidos.error) throw pedidos.error
@@ -407,7 +430,7 @@ function PortalSolicitante() {
                   .map((sol) => {
                     const viaEmAndamento = segundasVias.some(
                       (via) => via.solicitacao_id === sol.id &&
-                        ["pendente", "em_analise", "aprovada"].includes(via.status),
+                        ["pendente", "em_analise", "aprovada", "emitida", "disponivel_para_retirada"].includes(via.status),
                     )
                     const dados = sol.dados || {}
                     const aberta = segundaViaAberta === sol.id
@@ -507,7 +530,7 @@ function PortalSolicitante() {
             (via) => via.solicitacao_id === solicitacao.id,
           )
           const viaEmAndamento = viasDoPedido.some(
-            (via) => ["pendente", "em_analise", "aprovada"].includes(via.status),
+            (via) => ["pendente", "em_analise", "aprovada", "emitida", "disponivel_para_retirada"].includes(via.status),
           )
           const cartaoDisponivel = ["aprovada", "emitida", "disponivel_para_retirada", "entregue"].includes(
             solicitacao.status,
@@ -629,6 +652,16 @@ function PortalSolicitante() {
                           {mudancasVia.length > 0 && (
                             <Text color="gray.600" fontSize="sm">
                               O que precisa mudar: {mudancasVia.join(", ")}
+                            </Text>
+                          )}
+                          {via.disponivel_em && (
+                            <Text color="gray.600" fontSize="sm">
+                              Disponível para retirada em {dataFormatada(via.disponivel_em)}
+                            </Text>
+                          )}
+                          {via.entregue_em && (
+                            <Text color="gray.600" fontSize="sm">
+                              Entregue em {dataFormatada(via.entregue_em)}
                             </Text>
                           )}
                         </Stack>

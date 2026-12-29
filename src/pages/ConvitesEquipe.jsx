@@ -624,6 +624,8 @@ function ConvitesEquipe() {
     pendente: [{ status: "em_analise", label: "Iniciar análise" }, { status: "aprovada", label: "Aprovar" }, { status: "recusada", label: "Recusar" }],
     em_analise: [{ status: "aprovada", label: "Aprovar" }, { status: "recusada", label: "Recusar" }],
     aprovada: [{ status: "emitida", label: "Marcar emitida" }],
+    emitida: [{ status: "disponivel_para_retirada", label: "Marcar disponível para retirada" }],
+    disponivel_para_retirada: [{ status: "entregue", label: "Marcar entregue" }],
   }
   const termoBusca = normalizarBusca(busca)
   const digitosBusca = apenasDigitos(busca)
@@ -1922,7 +1924,11 @@ function ConvitesEquipe() {
         {segundasVias.length > 0 && (
           <Stack gap="3">
             <Text textStyle="xl" fontWeight="bold">Pedidos de segunda via</Text>
-            {segundasVias.map((via) => {
+            {segundasVias.slice().sort((a, b) => {
+              const concluida = (via) => ["entregue", "recusada"].includes(via.status) ? 1 : 0
+              return concluida(a) - concluida(b) ||
+                new Date(b.criadoEm) - new Date(a.criadoEm)
+            }).map((via) => {
               const original = solicitacoes.find((sol) =>
                 sol.id === via.solicitacaoId || sol.protocolo === via.protocolo)
               const rotulosMudanca = { numero: "Número de telefone", foto: "Foto", laudo: "Laudo", outros: "Outros dados" }
@@ -1959,6 +1965,16 @@ function ConvitesEquipe() {
                           timeStyle: "short",
                         }).format(new Date(via.criadoEm))}
                       </Text>
+                      {via.disponivelEm && (
+                        <Text color="gray.600">
+                          Disponível para retirada em {formatarDataHora(via.disponivelEm)}
+                        </Text>
+                      )}
+                      {via.entregueEm && (
+                        <Text color="gray.600">
+                          Entregue em {formatarDataHora(via.entregueEm)}
+                        </Text>
+                      )}
                     </Stack>
                     <Stack direction={{ base: "column", sm: "row" }} wrap="wrap">
                       {original && (

@@ -5,6 +5,8 @@ const transicoes: Record<string, string[]> = {
   pendente: ["em_analise", "aprovada", "recusada"],
   em_analise: ["aprovada", "recusada"],
   aprovada: ["emitida"],
+  emitida: ["disponivel_para_retirada"],
+  disponivel_para_retirada: ["entregue"],
 };
 
 Deno.serve(async (request) => {
@@ -71,9 +73,17 @@ Deno.serve(async (request) => {
     }, 409);
   }
 
+  const campos: Record<string, string> = { status: novoStatus };
+  if (novoStatus === "disponivel_para_retirada") {
+    campos.disponivel_em = new Date().toISOString();
+  }
+  if (novoStatus === "entregue") {
+    campos.entregue_em = new Date().toISOString();
+  }
+
   const { data: atualizada, error: updateError } = await supabase
     .from("solicitacoes_segundavia")
-    .update({ status: novoStatus })
+    .update(campos)
     .eq("id", id)
     .eq("status", atual.status)
     .select("id, status")
