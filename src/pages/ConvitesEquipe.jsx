@@ -187,6 +187,7 @@ function ConvitesEquipe() {
   const [nomeExibicaoSalvo, setNomeExibicaoSalvo] = useState("")
   const [salvandoNome, setSalvandoNome] = useState(false)
   const [avisoNome, setAvisoNome] = useState("")
+  const [nomeAberto, setNomeAberto] = useState(false)
 
   const carregarSolicitacoes = async (cliente) => {
     const { data, error } = await cliente.functions.invoke("list-applicant-requests")
@@ -224,6 +225,7 @@ function ConvitesEquipe() {
           setUsuarioId(sessionData.session.user.id)
           setNomeExibicao(perfil.nome_exibicao || "")
           setNomeExibicaoSalvo(perfil.nome_exibicao || "")
+          setNomeAberto(!perfil.nome_exibicao)
         }
 
         await carregarSolicitacoes(cliente)
@@ -297,6 +299,7 @@ function ConvitesEquipe() {
       if (updateError) throw updateError
       setNomeExibicao(nome)
       setNomeExibicaoSalvo(nome)
+      if (nome) setNomeAberto(false)
       setAvisoNome(
         nome
           ? `Nome salvo: o histórico passa a mostrar "${nome}".`
@@ -974,10 +977,35 @@ function ConvitesEquipe() {
 
         {!carregando && supabase && (
           <Card.Root borderColor={nomeExibicaoSalvo ? "gray.200" : "orange.300"} borderWidth="1px">
-            <Card.Body>
+            <Card.Body py={nomeAberto ? undefined : "2"}>
               <Stack gap="3">
+                <Button
+                  variant="ghost"
+                  w="full"
+                  justifyContent="space-between"
+                  px="0"
+                  h="auto"
+                  minH="8"
+                  whiteSpace="normal"
+                  textAlign="left"
+                  aria-expanded={nomeAberto}
+                  onClick={() => setNomeAberto((aberto) => !aberto)}
+                >
+                  <Text fontWeight="semibold" overflowWrap="anywhere">
+                    Seu nome no sistema: {nomeExibicaoSalvo || "ainda não escolhido"}
+                  </Text>
+                  <Text
+                    aria-hidden="true"
+                    flexShrink="0"
+                    transform={nomeAberto ? "rotate(180deg)" : undefined}
+                    transition="transform 0.15s ease"
+                  >
+                    ▾
+                  </Text>
+                </Button>
+                {nomeAberto && (
                 <Field.Root>
-                  <Field.Label>Seu nome no sistema</Field.Label>
+                  <Field.Label>Nome que aparece no histórico</Field.Label>
                   <Flex gap="2" direction={{ base: "column", sm: "row" }}>
                     <Input
                       value={nomeExibicao}
@@ -1001,6 +1029,7 @@ function ConvitesEquipe() {
                       : "Você ainda não escolheu um nome: no histórico das solicitações você aparece pelo seu e-mail. Escolha seu nome real para aparecer por ele."}
                   </Field.HelperText>
                 </Field.Root>
+                )}
                 {avisoNome && <Text color="green.700" role="status">{avisoNome}</Text>}
               </Stack>
             </Card.Body>
