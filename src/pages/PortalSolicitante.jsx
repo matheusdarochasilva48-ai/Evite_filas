@@ -204,6 +204,7 @@ function PortalSolicitante() {
   const [novosDados, setNovosDados] = useState({})
   const [poloSegundaVia, setPoloSegundaVia] = useState("")
   const [viasAbertas, setViasAbertas] = useState({})
+  const [primeirasViasAbertas, setPrimeirasViasAbertas] = useState({})
 
   const atualizarDados = useCallback(async (cliente) => {
     const [pedidos, vias] = await Promise.all([
@@ -626,6 +627,10 @@ function PortalSolicitante() {
             )
           )
           const etapaAtual = indiceEtapaPorStatus[solicitacao.status] ?? 0
+          // Primeira via recolhível, igual às segundas vias: começa
+          // fechada se houver segunda via em andamento (o foco é ela)
+          // e aberta quando não houver. Clique na seta abre/fecha.
+          const primeiraViaAberta = primeirasViasAbertas[solicitacao.id] ?? !viaEmAndamento
           const polo = POLOS_RETIRADA.find(
             (opcao) => opcao.value === solicitacao.dados?.poloRetirada,
           )
@@ -658,6 +663,31 @@ function PortalSolicitante() {
                       Etapa atual: {rotulosStatus[solicitacao.status] || solicitacao.status}
                     </Text>
                   </Flex>
+                  <Stack
+                    gap="3"
+                    borderWidth="1px"
+                    borderColor="gray.200"
+                    borderRadius="md"
+                    p="3"
+                  >
+                    <Button
+                      variant="ghost"
+                      justifyContent="space-between"
+                      w="full"
+                      h="auto"
+                      py="2"
+                      px="1"
+                      whiteSpace="normal"
+                      textAlign="left"
+                      aria-expanded={primeiraViaAberta}
+                      onClick={() => setPrimeirasViasAbertas((atuais) => ({ ...atuais, [solicitacao.id]: !primeiraViaAberta }))}
+                    >
+                      <Text fontWeight="bold">
+                        Primeira via — {rotulosStatus[solicitacao.status] || solicitacao.status}
+                      </Text>
+                      <Text aria-hidden="true" fontSize="lg">{primeiraViaAberta ? "▴" : "▾"}</Text>
+                    </Button>
+                    {primeiraViaAberta && (
                   <Timeline.Root size="md">
                     {etapasProcesso.map((etapa, indice) => {
                       const atual = indice === etapaAtual
@@ -698,14 +728,14 @@ function PortalSolicitante() {
                             </Timeline.Title>
                             <Timeline.Description>
                               {descricao}
-                              {etapa.status === "entregue" && atual && solicitacao.entregue_em && (
+                              {etapa.status === "entregue" && concluida && solicitacao.entregue_em && (
                                 <Text as="span" display="block" mt="1" fontWeight="semibold">
                                   Entregue em {dataFormatada(solicitacao.entregue_em)}.
                                 </Text>
                               )}
-                              {etapa.status === "disponivel_para_retirada" && atual && (
+                              {etapa.status === "disponivel_para_retirada" && concluida && (
                                 <Text as="span" display="block" mt="1" fontWeight="semibold">
-                                  Polo: {polo?.label || "Não informado; entre em contato com a equipe."}
+                                  Polo de retirada: {polo?.label || "Não informado; entre em contato com a equipe."}
                                 </Text>
                               )}
                             </Timeline.Description>
@@ -714,6 +744,8 @@ function PortalSolicitante() {
                       )
                     })}
                   </Timeline.Root>
+                    )}
+                  </Stack>
                   {viasDoPedido.map((via, indiceVia) => {
                     // Mais recente aberta; anteriores recolhidas para a
                     // página não crescer. Clique na seta abre/fecha.
@@ -721,6 +753,9 @@ function PortalSolicitante() {
                     const etapaViaAtual = indiceEtapaSegundaVia[via.status] ?? 0
                     const mudancasVia = (via.alteracoes?.oQueMudar || [])
                       .map((chave) => rotulosMudancaSegundaVia[chave] || chave)
+                    const poloVia = POLOS_RETIRADA.find(
+                      (opcao) => opcao.value === (via.polo_retirada || via.alteracoes?.poloRetirada || solicitacao.dados?.poloRetirada),
+                    )
                     return (
                       <Stack
                         key={via.id}
@@ -757,21 +792,6 @@ function PortalSolicitante() {
                           {mudancasVia.length > 0 && (
                             <Text color="gray.600" fontSize="sm">
                               O que precisa mudar: {mudancasVia.join(", ")}
-                            </Text>
-                          )}
-                          <Text color="gray.600" fontSize="sm">
-                            Polo de retirada: {POLOS_RETIRADA.find(
-                              (opcao) => opcao.value === (via.polo_retirada || via.alteracoes?.poloRetirada || solicitacao.dados?.poloRetirada),
-                            )?.label || "Não informado; entre em contato com a equipe."}
-                          </Text>
-                          {via.disponivel_em && (
-                            <Text color="gray.600" fontSize="sm">
-                              Disponível para retirada em {dataFormatada(via.disponivel_em)}
-                            </Text>
-                          )}
-                          {via.entregue_em && (
-                            <Text color="gray.600" fontSize="sm">
-                              Entregue em {dataFormatada(via.entregue_em)}
                             </Text>
                           )}
                         </Stack>
@@ -815,7 +835,22 @@ function PortalSolicitante() {
                                     {etapa.titulo} — {rotuloEstado}
                                     {atual && !concluida && !recusadaAtual ? " (etapa atual)" : ""}
                                   </Timeline.Title>
-                                  <Timeline.Description>{descricao}</Timeline.Description>
+                                  <Timeline.Description>
+                                    {descricao}
+                                    {etapa.status === "disponivel_para_retirada" && concluida && (
+                                      <Text as="span" display="block" mt="1" fontWeight="semibold">
+                                        Polo de retirada: {poloVia?.label || "Não informado; entre em contato com a equipe."}
+                                        {via.disponivel_em && (
+                                          <> Disponível para retirada em {dataFormatada(via.disponivel_em)}.</>
+                                        )}
+                                      </Text>
+                                    )}
+                                    {etapa.status === "entregue" && concluida && via.entregue_em && (
+                                      <Text as="span" display="block" mt="1" fontWeight="semibold">
+                                        Entregue em {dataFormatada(via.entregue_em)}.
+                                      </Text>
+                                    )}
+                                  </Timeline.Description>
                                 </Timeline.Content>
                               </Timeline.Item>
                             )
