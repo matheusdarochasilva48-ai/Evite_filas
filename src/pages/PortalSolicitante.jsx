@@ -173,6 +173,12 @@ const rotulosMudancaSegundaVia = {
   outros: "Outros dados",
 }
 
+function dataCurta(valor) {
+  const data = new Date(valor)
+  if (Number.isNaN(data.getTime())) return "data indisponível"
+  return new Intl.DateTimeFormat("pt-BR").format(data)
+}
+
 function dataFormatada(valor) {
   const data = new Date(valor)
   if (Number.isNaN(data.getTime())) return "Data indisponível"
@@ -197,6 +203,7 @@ function PortalSolicitante() {
   const [mudancas, setMudancas] = useState({})
   const [novosDados, setNovosDados] = useState({})
   const [poloSegundaVia, setPoloSegundaVia] = useState("")
+  const [viasAbertas, setViasAbertas] = useState({})
 
   const atualizarDados = useCallback(async (cliente) => {
     const [pedidos, vias] = await Promise.all([
@@ -707,7 +714,10 @@ function PortalSolicitante() {
                       )
                     })}
                   </Timeline.Root>
-                  {viasDoPedido.map((via) => {
+                  {viasDoPedido.map((via, indiceVia) => {
+                    // Mais recente aberta; anteriores recolhidas para a
+                    // página não crescer. Clique na seta abre/fecha.
+                    const viaAberta = viasAbertas[via.id] ?? indiceVia === 0
                     const etapaViaAtual = indiceEtapaSegundaVia[via.status] ?? 0
                     const mudancasVia = (via.alteracoes?.oQueMudar || [])
                       .map((chave) => rotulosMudancaSegundaVia[chave] || chave)
@@ -720,8 +730,26 @@ function PortalSolicitante() {
                         borderRadius="md"
                         p="3"
                       >
+                        <Button
+                          variant="ghost"
+                          justifyContent="space-between"
+                          w="full"
+                          h="auto"
+                          py="2"
+                          px="1"
+                          whiteSpace="normal"
+                          textAlign="left"
+                          aria-expanded={viaAberta}
+                          onClick={() => setViasAbertas((atuais) => ({ ...atuais, [via.id]: !viaAberta }))}
+                        >
+                          <Text fontWeight="bold">
+                            Segunda via de {dataCurta(via.criado_em)} — {rotulosSegundaVia[via.status] || via.status}
+                          </Text>
+                          <Text aria-hidden="true" fontSize="lg">{viaAberta ? "▴" : "▾"}</Text>
+                        </Button>
+                        {viaAberta && (
+                        <>
                         <Stack gap="1">
-                          <Text fontWeight="bold">Segunda via</Text>
                           <Text color="gray.600" fontSize="sm">
                             Pedido enviado em {dataFormatada(via.criado_em)}
                             {" · "}Etapa atual: {rotulosSegundaVia[via.status] || via.status}
@@ -793,6 +821,8 @@ function PortalSolicitante() {
                             )
                           })}
                         </Timeline.Root>
+                        </>
+                        )}
                       </Stack>
                     )
                   })}

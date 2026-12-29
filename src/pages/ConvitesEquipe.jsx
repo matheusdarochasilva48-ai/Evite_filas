@@ -689,6 +689,57 @@ function ConvitesEquipe() {
     setAviso(`CSV exportado com ${solicitacoesVisiveis.length} solicitação(ões) da lista filtrada (sem CPF).`)
   }
 
+  const exportarExcel = async () => {
+    try {
+      const XLSX = await import("xlsx")
+      const idsVisiveis = new Set(solicitacoesVisiveis.map((solicitacao) => solicitacao.id))
+      const viasExportar = segundasVias.filter((via) => idsVisiveis.has(via.solicitacaoId))
+      const rotulosMudanca = { numero: "Número de telefone", foto: "Foto", laudo: "Laudo", outros: "Outros dados" }
+      const abaSolicitacoes = [
+        ["Nome", "Protocolo", "Tipo", "Status", "Polo de retirada", "Data da solicitação", "Entregue em", "Arquivada em", "Convite", "Acesso ao portal"],
+        ...solicitacoesVisiveis.map((solicitacao) => [
+          solicitacao.nome || "",
+          solicitacao.protocolo || "",
+          rotulosTipo[solicitacao.tipoCarteirinha] || solicitacao.tipoCarteirinha || "",
+          rotulosStatus[solicitacao.status] || solicitacao.status || "",
+          POLOS_RETIRADA.find((polo) => polo.value === solicitacao.poloRetirada)?.nomeCurto || "Não informado",
+          formatarDataHora(solicitacao.criadoEm),
+          solicitacao.entregueEm ? formatarDataHora(solicitacao.entregueEm) : "",
+          solicitacao.arquivadaEm ? formatarDataHora(solicitacao.arquivadaEm) : "",
+          seloConvite(solicitacao).texto,
+          solicitacao.vinculada ? "Ativado" : "Não ativado",
+        ]),
+      ]
+      const abaSegundasVias = [
+        ["Protocolo", "Nome", "Tipo", "Status da segunda via", "O que precisa mudar", "Novo WhatsApp", "Novo telefone de emergência", "Polo de retirada", "Solicitada em", "Disponível em", "Entregue em"],
+        ...viasExportar.map((via) => {
+          const original = solicitacoes.find((sol) => sol.id === via.solicitacaoId)
+          const novos = via.alteracoes?.novosDados || {}
+          return [
+            via.protocolo || "",
+            via.nome || original?.nome || "",
+            rotulosTipo[via.tipoCarteirinha || original?.tipoCarteirinha] || via.tipoCarteirinha || "",
+            rotulosStatus[via.status] || via.status || "",
+            (via.alteracoes?.oQueMudar || []).map((m) => rotulosMudanca[m] || m).join(", "),
+            novos.whatsappContato ? formatarTelefoneBrasil(novos.whatsappContato) : "",
+            novos.telefoneEmergencia ? formatarTelefoneBrasil(novos.telefoneEmergencia) : "",
+            POLOS_RETIRADA.find((polo) => polo.value === (via.poloRetirada || via.alteracoes?.poloRetirada || original?.poloRetirada))?.nomeCurto || "Não informado",
+            formatarDataHora(via.criadoEm),
+            via.disponivelEm ? formatarDataHora(via.disponivelEm) : "",
+            via.entregueEm ? formatarDataHora(via.entregueEm) : "",
+          ]
+        }),
+      ]
+      const livro = XLSX.utils.book_new()
+      XLSX.utils.book_append_sheet(livro, XLSX.utils.aoa_to_sheet(abaSolicitacoes), "Solicitações")
+      XLSX.utils.book_append_sheet(livro, XLSX.utils.aoa_to_sheet(abaSegundasVias), "Segundas vias")
+      XLSX.writeFile(livro, `fila-solicitacoes-${new Date().toISOString().slice(0, 10)}.xlsx`)
+      setAviso(`Excel exportado com ${solicitacoesVisiveis.length} solicitação(ões) e ${viasExportar.length} segunda(s) via(s) da lista filtrada (sem CPF).`)
+    } catch {
+      setErro("Não foi possível gerar o Excel. Tente o CSV ou tente novamente.")
+    }
+  }
+
 
   const statusAberto = (s) => !s.arquivadaEm && !["entregue", "recusada"].includes(s.status)
   const cpfDe = (s) => apenasDigitos(s.dadosFormulario?.cpf)
@@ -1268,14 +1319,24 @@ function ConvitesEquipe() {
             <Text color="gray.600" fontSize="sm" role="status">
               Mostrando {solicitacoesVisiveis.length} de {solicitacoes.length} solicitação(ões).
             </Text>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={exportarCsv}
-              disabled={solicitacoesVisiveis.length === 0}
-            >
-              Exportar CSV
-            </Button>
+            <Flex gap="1" wrap="wrap">
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={exportarCsv}
+                disabled={solicitacoesVisiveis.length === 0}
+              >
+                Exportar CSV
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={exportarExcel}
+                disabled={solicitacoesVisiveis.length === 0}
+              >
+                Exportar Excel (com segundas vias)
+              </Button>
+            </Flex>
           </Flex>
         )}
 
