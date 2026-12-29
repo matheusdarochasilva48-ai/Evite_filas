@@ -92,6 +92,61 @@ const rotulosSegundaVia = {
   emitida: "Emitida",
 }
 
+// Linha do tempo própria da segunda via. Status reais no banco:
+// pendente -> em_analise -> aprovada -> emitida (ou recusada).
+const etapasSegundaVia = [
+  {
+    status: "pendente",
+    titulo: "Pedido recebido",
+    descricoes: {
+      andamento: "Recebemos seu pedido de segunda via.",
+      concluida: "Recebemos seu pedido de segunda via.",
+    },
+  },
+  {
+    status: "em_analise",
+    titulo: "Análise do pedido",
+    descricoes: {
+      pendente: "A equipe ainda vai analisar o pedido de segunda via.",
+      andamento: "A equipe está analisando o pedido de segunda via.",
+      concluida: "A equipe analisou o pedido de segunda via.",
+    },
+  },
+  {
+    status: "aprovada",
+    titulo: "Pedido aprovado",
+    descricoes: {
+      pendente: "Depois da análise, o pedido ainda vai ser aprovado ou recusado.",
+      andamento: "O pedido foi aprovado. A segunda via entra para emissão pela equipe.",
+      concluida: "O pedido de segunda via foi aprovado.",
+    },
+  },
+  {
+    status: "emitida",
+    titulo: "Emissão da segunda via",
+    descricoes: {
+      pendente: "A segunda via só é impressa depois que a equipe marca esta etapa como emitida.",
+      andamento: "A segunda via está impressa: a equipe já marcou esta etapa como emitida.",
+      concluida: "A segunda via está impressa: a equipe já marcou esta etapa como emitida.",
+    },
+  },
+]
+
+const indiceEtapaSegundaVia = {
+  pendente: 0,
+  em_analise: 1,
+  recusada: 1,
+  aprovada: 2,
+  emitida: 3,
+}
+
+const rotulosMudancaSegundaVia = {
+  numero: "Número de telefone",
+  foto: "Foto",
+  laudo: "Laudo",
+  outros: "Outros dados",
+}
+
 function dataFormatada(valor) {
   const data = new Date(valor)
   if (Number.isNaN(data.getTime())) return "Data indisponível"
@@ -124,11 +179,21 @@ function PortalSolicitante() {
         .order("criado_em", { ascending: false }),
       cliente
         .from("solicitacoes_segundavia")
-        .select("id, solicitacao_id, status, criado_em")
+        .select("id, solicitacao_id, status, criado_em, alteracoes")
         .order("criado_em", { ascending: false }),
     ])
     if (pedidos.error) throw pedidos.error
-    if (vias.error) throw vias.error
+    let viasData = vias.data
+    if (vias.error) {
+      // Banco ainda sem a coluna alteracoes: segue sem o detalhe do que
+      // precisa mudar, sem quebrar a linha do tempo da segunda via.
+      const viasSemAlteracoes = await cliente
+        .from("solicitacoes_segundavia")
+        .select("id, solicitacao_id, status, criado_em")
+        .order("criado_em", { ascending: false })
+      if (viasSemAlteracoes.error) throw viasSemAlteracoes.error
+      viasData = viasSemAlteracoes.data
+    }
     // Data de entrega: coluna nova; se o banco ainda não foi atualizado,
     // o portal segue sem a data em vez de quebrar.
     let datasEntrega = new Map()
@@ -147,7 +212,7 @@ function PortalSolicitante() {
         entregue_em: datasEntrega.get(pedido.id) || null,
       })),
     )
-    setSegundasVias(vias.data || [])
+    setSegundasVias(viasData || [])
   }, [])
 
   useEffect(() => {
@@ -542,12 +607,80 @@ function PortalSolicitante() {
                       )
                     })}
                   </Timeline.Root>
-                  {viasDoPedido.map((via) => (
-                    <Text key={via.id} color="gray.700">
-                      Segunda via: {rotulosSegundaVia[via.status] || via.status}
-                      {" · "}{dataFormatada(via.criado_em)}
-                    </Text>
-                  ))}
+                  {viasDoPedido.map((via) => {
+                    const etapaViaAtual = indiceEtapaSegundaVia[via.status] ?? 0
+                    const mudancasVia = (via.alteracoes?.oQueMudar || [])
+                      .map((chave) => rotulosMudancaSegundaVia[chave] || chave)
+                    return (
+                      <Stack
+                        key={via.id}
+                        gap="3"
+                        borderWidth="1px"
+                        borderColor="gray.200"
+                        borderRadius="md"
+                        p="3"
+                      >
+                        <Stack gap="1">
+                          <Text fontWeight="bold">Segunda via</Text>
+                          <Text color="gray.600" fontSize="sm">
+                            Pedido enviado em {dataFormatada(via.criado_em)}
+                            {" · "}Etapa atual: {rotulosSegundaVia[via.status] || via.status}
+                          </Text>
+                          {mudancasVia.length > 0 && (
+                            <Text color="gray.600" fontSize="sm">
+                              O que precisa mudar: {mudancasVia.join(", ")}
+                            </Text>
+                          )}
+                        </Stack>
+                        <Timeline.Root size="md">
+                          {etapasSegundaVia.map((etapa, indice) => {
+                            const atual = indice === etapaViaAtual
+                            // Etapa atingida/marcada já é concluída (verde).
+                            // Só a análise em curso fica azul em andamento
+                            // e a recusada fica vermelha.
+                            const concluida = indice < etapaViaAtual ||
+                              (atual && !["em_analise", "recusada"].includes(via.status))
+                            const recusadaAtual = via.status === "recusada" && atual
+                            const estadoEtapa = concluida ? "concluida" : atual ? "andamento" : "pendente"
+                            const descricao = recusadaAtual
+                              ? "O pedido de segunda via foi recusado. Consulte as orientações recebidas ou entre em contato com a equipe."
+                              : etapa.descricoes[estadoEtapa] || etapa.descricoes.concluida
+                            const rotuloEstado = recusadaAtual
+                              ? "recusada"
+                              : concluida
+                                ? "concluída"
+                                : atual
+                                  ? "em andamento"
+                                  : "pendente"
+
+                            return (
+                              <Timeline.Item key={etapa.status}>
+                                <Timeline.Connector>
+                                  <Timeline.Separator />
+                                  <Timeline.Indicator
+                                    colorPalette={recusadaAtual ? "red" : concluida ? "green" : atual ? "blue" : "gray"}
+                                  >
+                                    {concluida
+                                      ? <LuCheck />
+                                      : atual
+                                        ? <LuClock />
+                                        : <LuCircle />}
+                                  </Timeline.Indicator>
+                                </Timeline.Connector>
+                                <Timeline.Content>
+                                  <Timeline.Title fontWeight={atual ? "bold" : "medium"}>
+                                    {etapa.titulo} — {rotuloEstado}
+                                    {atual && !concluida && !recusadaAtual ? " (etapa atual)" : ""}
+                                  </Timeline.Title>
+                                  <Timeline.Description>{descricao}</Timeline.Description>
+                                </Timeline.Content>
+                              </Timeline.Item>
+                            )
+                          })}
+                        </Timeline.Root>
+                      </Stack>
+                    )
+                  })}
                   {cartaoDisponivel && (
                     <Button asChild alignSelf="flex-start" colorPalette="blue">
                       <Link to={`/carteirinha/${solicitacao.id}`}>
