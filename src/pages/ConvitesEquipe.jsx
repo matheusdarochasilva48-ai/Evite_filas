@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { Box, Button, Card, Checkbox, Dialog, Field, Flex, IconButton, Image, Input, NativeSelect, Portal, Stack, Text } from "@chakra-ui/react"
 import { Link } from "react-router-dom"
-import { LuCopy, LuX } from "react-icons/lu"
+import { LuArchive, LuArchiveRestore, LuCopy, LuPencil, LuX } from "react-icons/lu"
 import { getSupabaseClient } from "../lib/supabase"
 import { formatarTelefoneBrasil } from "../lib/telefone"
 import { POLOS_RETIRADA } from "../lib/polosRetirada"
@@ -746,22 +746,65 @@ function ConvitesEquipe() {
 
   const renderCartaoSolicitacao = (solicitacao, semMoldura = false) => (
         <Card.Root key={solicitacao.id} position="relative" borderWidth={semMoldura ? "0" : undefined} boxShadow={semMoldura ? "none" : undefined} bg={semMoldura ? "transparent" : undefined}>
-          <Box
-            position="absolute"
-            top="3"
-            right="3"
-            fontSize="2xl"
-            lineHeight="1"
-            role="img"
-            aria-label={rotulosTipo[solicitacao.tipoCarteirinha] || "Carteirinha"}
-            title={rotulosTipo[solicitacao.tipoCarteirinha] || "Carteirinha"}
-          >
-            {solicitacao.tipoCarteirinha === "girassol" ? "🌻" : "🧩"}
-          </Box>
           <Card.Body>
-            <Flex justifyContent="space-between" alignItems="center" gap="4" wrap="wrap">
+            <Flex justifyContent="space-between" alignItems="flex-start" gap="3">
+              <Flex alignItems="center" gap="2" minW="0">
+                <Text fontWeight="bold" overflowWrap="anywhere">{solicitacao.nome || "Solicitante"}</Text>
+                <Box
+                  as="span"
+                  fontSize="xl"
+                  lineHeight="1"
+                  flexShrink="0"
+                  role="img"
+                  aria-label={rotulosTipo[solicitacao.tipoCarteirinha] || "Carteirinha"}
+                  title={rotulosTipo[solicitacao.tipoCarteirinha] || "Carteirinha"}
+                >
+                  {solicitacao.tipoCarteirinha === "girassol" ? "🌻" : "🧩"}
+                </Box>
+              </Flex>
+              <Flex gap="1" flexShrink="0">
+                <IconButton
+                  size="md"
+                  variant="ghost"
+                  aria-label="Editar dados"
+                  title="Editar dados"
+                  onClick={() => abrirEdicao(solicitacao)}
+                  disabled={excluindo === solicitacao.id || Boolean(gerenciando)}
+                >
+                  <LuPencil />
+                </IconButton>
+                <IconButton
+                  size="md"
+                  variant="ghost"
+                  colorPalette={solicitacao.arquivadaEm ? "green" : "gray"}
+                  aria-label={solicitacao.arquivadaEm ? "Desarquivar" : "Arquivar"}
+                  title={solicitacao.arquivadaEm ? "Desarquivar" : "Arquivar"}
+                  onClick={() => setSolicitacaoArquivamento(solicitacao)}
+                  loading={gerenciando === `${solicitacao.arquivadaEm ? "desarquivar" : "arquivar"}:${solicitacao.id}`}
+                  disabled={excluindo === solicitacao.id}
+                >
+                  {solicitacao.arquivadaEm ? <LuArchiveRestore /> : <LuArchive />}
+                </IconButton>
+                <IconButton
+                  size="md"
+                  variant="ghost"
+                  colorPalette="red"
+                  aria-label="Excluir solicitação"
+                  title="Excluir solicitação"
+                  onClick={() => pedirExclusao(solicitacao)}
+                  loading={excluindo === solicitacao.id}
+                  disabled={
+                    atualizando === solicitacao.id ||
+                    carregandoAnexos === solicitacao.id ||
+                    criando === solicitacao.id
+                  }
+                >
+                  <LuX />
+                </IconButton>
+              </Flex>
+            </Flex>
+            <Flex justifyContent="space-between" alignItems="center" gap="4" wrap="wrap" mt="1">
               <Stack gap="1">
-                <Text fontWeight="bold">{solicitacao.nome || "Solicitante"}</Text>
                 <Text>Protocolo: {solicitacao.protocolo}</Text>
         {outraAbertaDe(solicitacao) && (
           <Text fontSize="sm" fontWeight="semibold" color="purple.700">
@@ -924,37 +967,6 @@ function ConvitesEquipe() {
                     {acao.label}
                   </Button>
                 ))}
-                <Button
-                  variant="outline"
-                  onClick={() => abrirEdicao(solicitacao)}
-                  disabled={excluindo === solicitacao.id || Boolean(gerenciando)}
-                >
-                  Editar dados
-                </Button>
-                <Button
-                  variant="outline"
-                  colorPalette={solicitacao.arquivadaEm ? "green" : "gray"}
-                  onClick={() => setSolicitacaoArquivamento(solicitacao)}
-                  loading={gerenciando === `${solicitacao.arquivadaEm ? "desarquivar" : "arquivar"}:${solicitacao.id}`}
-                  disabled={excluindo === solicitacao.id}
-                >
-                  {solicitacao.arquivadaEm ? "Desarquivar" : "Arquivar"}
-                </Button>
-                {!semMoldura && (
-                <Button
-                  variant="outline"
-                  colorPalette="red"
-                  onClick={() => pedirExclusao(solicitacao)}
-                  loading={excluindo === solicitacao.id}
-                  disabled={
-                    atualizando === solicitacao.id ||
-                    carregandoAnexos === solicitacao.id ||
-                    criando === solicitacao.id
-                  }
-                >
-                  Excluir solicitação
-                </Button>
-                )}
               </Stack>
             </Flex>
           </Card.Body>
@@ -1308,26 +1320,6 @@ function ConvitesEquipe() {
                   >
                     {item.tipoCarteirinha === "girassol" ? "🌻 Girassol" : "🧩 CIPTEA"}
                     {unidade.tipoGrupo === "responsavel" ? ` — ${item.nome}` : ""}
-                  </Button>
-                  <Button
-                    size="xs"
-                    variant="ghost"
-                    colorPalette="red"
-                    borderRadius="0"
-                    position="absolute"
-                    top="0"
-                    right="0"
-                    h="auto"
-                    minW="0"
-                    px="1.5"
-                    py="0.5"
-                    fontSize="xs"
-                    lineHeight="1"
-                    aria-label={`Excluir solicitação ${item.tipoCarteirinha === "girassol" ? "Girassol" : "CIPTEA"} de ${item.nome}`}
-                    title="Excluir esta solicitação"
-                    onClick={() => pedirExclusao(item)}
-                  >
-                    ✕
                   </Button>
                   </Flex>
                 ))}
