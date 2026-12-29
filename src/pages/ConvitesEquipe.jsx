@@ -187,7 +187,7 @@ function ConvitesEquipe() {
   const [nomeExibicaoSalvo, setNomeExibicaoSalvo] = useState("")
   const [salvandoNome, setSalvandoNome] = useState(false)
   const [avisoNome, setAvisoNome] = useState("")
-  const [nomeAberto, setNomeAberto] = useState(false)
+  const [confirmandoNome, setConfirmandoNome] = useState(false)
 
   const carregarSolicitacoes = async (cliente) => {
     const { data, error } = await cliente.functions.invoke("list-applicant-requests")
@@ -225,7 +225,6 @@ function ConvitesEquipe() {
           setUsuarioId(sessionData.session.user.id)
           setNomeExibicao(perfil.nome_exibicao || "")
           setNomeExibicaoSalvo(perfil.nome_exibicao || "")
-          setNomeAberto(!perfil.nome_exibicao)
         }
 
         await carregarSolicitacoes(cliente)
@@ -286,25 +285,29 @@ function ConvitesEquipe() {
   }
 
   const salvarNomeExibicao = async () => {
-    if (!supabase || !usuarioId) return
+    if (!supabase || !usuarioId || nomeExibicaoSalvo) return
     const nome = nomeExibicao.trim()
+    if (!nome) {
+      setErro("Escreva seu nome antes de salvar.")
+      return
+    }
     setSalvandoNome(true)
     setAvisoNome("")
     setErro("")
     try {
-      const { error: updateError } = await supabase
+      const { data: atualizado, error: updateError } = await supabase
         .from("perfis")
-        .update({ nome_exibicao: nome || null })
+        .update({ nome_exibicao: nome })
         .eq("user_id", usuarioId)
+        .select("nome_exibicao")
       if (updateError) throw updateError
+      if (!atualizado || atualizado.length === 0) {
+        throw new Error("Seu nome já foi definido e não pode ser trocado por aqui. Se for muito necessário, peça ao administrador.")
+      }
       setNomeExibicao(nome)
       setNomeExibicaoSalvo(nome)
-      if (nome) setNomeAberto(false)
-      setAvisoNome(
-        nome
-          ? `Nome salvo: o histórico passa a mostrar "${nome}".`
-          : "Nome removido: o histórico volta a mostrar seu e-mail.",
-      )
+      setConfirmandoNome(false)
+      setAvisoNome(`Nome salvo: o histórico passa a mostrar "${nome}".`)
       await carregarSolicitacoes(supabase)
     } catch (error) {
       setErro(error.message || "Não foi possível salvar seu nome.")
@@ -968,73 +971,71 @@ function ConvitesEquipe() {
               Novas solicitações aparecem automaticamente enquanto esta tela estiver aberta, das mais recentes para as mais antigas. O convite de acesso ao portal é gerado manualmente em cada cartão, quando o solicitante ainda não ativou a conta.
             </Text>
           </Stack>
-          <Button variant="outline" onClick={sair}>Sair</Button>
+          <Stack gap="1" alignItems="flex-end" flexShrink="0" maxW="full">
+            {nomeExibicaoSalvo && (
+              <Text fontWeight="semibold" textAlign="right" overflowWrap="anywhere">
+                {nomeExibicaoSalvo}
+              </Text>
+            )}
+            <Button variant="outline" onClick={sair}>Sair</Button>
+          </Stack>
         </Flex>
 
         {erro && <Text color="red.600" role="alert">{erro}</Text>}
         {aviso && <Text color="green.700" role="status">{aviso}</Text>}
         {carregando && <Text>Carregando pedidos...</Text>}
 
-        {!carregando && supabase && (
-          <Card.Root borderColor={nomeExibicaoSalvo ? "gray.200" : "orange.300"} borderWidth="1px">
-            <Card.Body py={nomeAberto ? undefined : "2"}>
+        {!carregando && supabase && !nomeExibicaoSalvo && (
+          <Card.Root borderColor="orange.300" borderWidth="1px">
+            <Card.Body>
               <Stack gap="3">
-                <Button
-                  variant="ghost"
-                  w="full"
-                  justifyContent="space-between"
-                  px="0"
-                  h="auto"
-                  minH="8"
-                  whiteSpace="normal"
-                  textAlign="left"
-                  aria-expanded={nomeAberto}
-                  onClick={() => setNomeAberto((aberto) => !aberto)}
-                >
-                  <Text fontWeight="semibold" overflowWrap="anywhere">
-                    Seu nome no sistema: {nomeExibicaoSalvo || "ainda não escolhido"}
-                  </Text>
-                  <Text
-                    aria-hidden="true"
-                    flexShrink="0"
-                    transform={nomeAberto ? "rotate(180deg)" : undefined}
-                    transition="transform 0.15s ease"
-                  >
-                    ▾
-                  </Text>
-                </Button>
-                {nomeAberto && (
+                <Text fontWeight="semibold">Escolha seu nome no sistema</Text>
                 <Field.Root>
                   <Field.Label>Nome que aparece no histórico</Field.Label>
                   <Flex gap="2" direction={{ base: "column", sm: "row" }}>
                     <Input
                       value={nomeExibicao}
-                      onChange={(evento) => setNomeExibicao(evento.target.value)}
+                      onChange={(evento) => { setNomeExibicao(evento.target.value); setConfirmandoNome(false) }}
                       placeholder="Ex.: Maria Paula Guimarães Costa"
                       maxLength={80}
                       flex="1"
                     />
                     <Button
                       colorPalette="blue"
-                      onClick={salvarNomeExibicao}
-                      loading={salvandoNome}
+                      onClick={() => {
+                        if (!nomeExibicao.trim()) { setErro("Escreva seu nome antes de salvar."); return }
+                        setErro("")
+                        setConfirmandoNome(true)
+                      }}
                       disabled={salvandoNome}
                     >
                       Salvar nome
                     </Button>
                   </Flex>
                   <Field.HelperText>
-                    {nomeExibicaoSalvo
-                      ? `É esse nome que aparece no histórico das solicitações (ex.: "Arquivado por ${nomeExibicaoSalvo}").`
-                      : "Você ainda não escolheu um nome: no histórico das solicitações você aparece pelo seu e-mail. Escolha seu nome real para aparecer por ele."}
+                    Você ainda não escolheu um nome: no histórico das solicitações você aparece pelo seu e-mail. Escolha seu nome real. Atenção: depois de salvar, você não consegue trocar o nome sozinho; só pedindo ao administrador. Confira a escrita antes de confirmar.
                   </Field.HelperText>
                 </Field.Root>
+                {confirmandoNome && (
+                  <Stack gap="2" borderWidth="1px" borderColor="orange.300" borderRadius="md" p="3">
+                    <Text>
+                      Confirmar o nome <strong>"{nomeExibicao.trim()}"</strong>? Depois de salvar, não dá para trocar por aqui.
+                    </Text>
+                    <Flex gap="2" wrap="wrap">
+                      <Button colorPalette="blue" onClick={salvarNomeExibicao} loading={salvandoNome} disabled={salvandoNome}>
+                        Confirmar e salvar
+                      </Button>
+                      <Button variant="outline" onClick={() => setConfirmandoNome(false)} disabled={salvandoNome}>
+                        Voltar e corrigir
+                      </Button>
+                    </Flex>
+                  </Stack>
                 )}
-                {avisoNome && <Text color="green.700" role="status">{avisoNome}</Text>}
               </Stack>
             </Card.Body>
           </Card.Root>
         )}
+        {avisoNome && <Text color="green.700" role="status">{avisoNome}</Text>}
 
         {convite && (
           <Card.Root borderColor="blue.300" borderWidth="1px">
