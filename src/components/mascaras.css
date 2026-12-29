@@ -52,6 +52,10 @@ width: 100%;
   font-size: 0.95rem;
   font-weight: 500;
   pointer-events: none;
+  max-width: calc(100% - 1.5rem);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   transform-origin: left top;
   transition: transform 160ms ease, color 160ms ease;
 }
@@ -101,4 +105,25 @@ width: 100%;
   padding: 0.55rem 0.75rem 0.25rem;
   font-size: 1rem;
   line-height: 1.25;
+}
+
+/* Rótulo longo: fica acima do campo, nunca sobreposto ao valor/placeholder. */
+.rotulo-flutuante .campo-rotulo-acima > .chakra-field__label {
+  position: static;
+  transform: none;
+  max-width: 100%;
+  white-space: normal;
+  overflow: visible;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.rotulo-flutuante .campo-rotulo-acima input::placeholder {
+  color: #a1a1aa;
+}
+.rotulo-flutuante .campo-rotulo-acima select {
+  text-overflow: ellipsis;
+  padding-right: 2.25rem;
 }

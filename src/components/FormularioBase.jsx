@@ -1058,7 +1058,7 @@ function FormularioBase({
                   {/* Step 0 — Identificação */}
                   <Steps.Content index={0}>
                     <Stack gap="4" w="full" minW="0" className="rotulo-flutuante">
-                      <Stack direction="row" gap="3" w="full" alignItems="flex-start">
+                      <Stack direction={{ base: "column", sm: "row" }} gap="3" w="full" alignItems="stretch">
                         <Field.Root flex="1.45" minW="0" data-validation-field="nome" invalid={Boolean(errosValidacao.nome)}>
                           <Field.Label>Nome do usuário</Field.Label>
                           <Input
@@ -1127,7 +1127,7 @@ function FormularioBase({
                       <Stack gap="3" w="full" data-validation-field="filiacao">
                         {formData.filiacoes.map((filiacao, indice) => (
                           <Stack key={indice} direction={{ base: "column", sm: "row" }} gap="3" w="full" alignItems={{ base: "stretch", sm: "flex-end" }}>
-                            <Field.Root w={{ base: "full", sm: "180px" }} flexShrink="0" data-validation-field={`filiacaoVinculo${indice}`} invalid={Boolean(errosValidacao[`filiacaoVinculo${indice}`])}>
+                            <Field.Root className={indice === 2 ? "campo-rotulo-acima" : undefined} w={{ base: "full", sm: "180px" }} flexShrink="0" data-validation-field={`filiacaoVinculo${indice}`} invalid={Boolean(errosValidacao[`filiacaoVinculo${indice}`])}>
                               <Field.Label>{indice === 0 ? "Filiação" : indice === 2 ? "Multiparentalidade (terceira filiação)" : `Filiação ${indice + 1}`}</Field.Label>
                               <NativeSelect.Root>
                                 <NativeSelect.Field
@@ -1288,6 +1288,7 @@ function FormularioBase({
 
                       {formData.responsavelTipo === "Outro" && (
                         <Field.Root
+                          className="campo-rotulo-acima"
                           data-validation-field="responsavelOutro"
                           invalid={Boolean(errosValidacao.responsavelOutro)}
                         >
@@ -1302,7 +1303,7 @@ function FormularioBase({
                         </Field.Root>
                       )}
 
-                      <Stack direction="row" gap="3" w="full" alignItems="flex-start">
+                      <Stack direction={{ base: "column", md: "row" }} gap="3" w="full" alignItems="stretch">
                         <Field.Root
                           flex="1.4"
                           minW="0"
@@ -1342,8 +1343,9 @@ function FormularioBase({
                       </Stack>
                       
                     
-                      <Stack direction="row" gap="3" w="full" alignItems="flex-start">
+                      <Stack direction={{ base: "column", md: "row" }} gap="3" w="full" alignItems="stretch">
                         <Field.Root
+                          className="campo-rotulo-acima"
                           flex="1"
                           minW="0"
                           data-validation-field="whatsappContato"
@@ -1459,7 +1461,7 @@ function FormularioBase({
 
                       {(enderecoEncontrado || preencherEnderecoManual) && (
                         <Stack gap="3">
-                          <Stack direction="row" gap="3" w="full" alignItems="flex-start">
+                          <Stack direction={{ base: "column", md: "row" }} gap="3" w="full" alignItems="stretch">
                             <Field.Root
                               flex="1.8"
                               minW="0"
@@ -1476,14 +1478,15 @@ function FormularioBase({
                             </Field.Root>
                             <Stack
                               direction="row"
-                              flex={{ base: "0 0 100%", md: "0 0 auto" }}
+                              w={{ base: "full", md: "auto" }}
+                              flex={{ base: "0 0 auto", md: "0 0 auto" }}
                               minW="0"
                               gap="2"
                               alignItems="center"
                             >
                               <Field.Root
-                                w={{ base: "42%", md: "150px" }}
-                                flexShrink="0"
+                                flex={{ base: "1", md: "0 0 150px" }}
+                                minW="0"
                                 data-validation-field="numero"
                                 invalid={Boolean(errosValidacao.numero)}
                               >
@@ -1576,7 +1579,9 @@ function FormularioBase({
                         </Stack>
                       )}
                       <Field.Root
+                        className="campo-rotulo-acima"
                         w="full"
+                        minW="0"
                         data-validation-field="poloRetirada"
                         invalid={Boolean(errosValidacao.poloRetirada)}
                       >
