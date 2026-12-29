@@ -113,7 +113,11 @@ width: 100%;
 .rotulo-flutuante .chakra-field__root.campo-rotulo-acima {
   gap: 0;
 }
-.rotulo-flutuante .chakra-field__root.campo-rotulo-acima > .chakra-field__label {
+/* :has(input, select) eleva a especificidade acima da regra flutuante
+   :has(input:not(:placeholder-shown)), que mantinha o título do WhatsApp
+   (input preenchido) azul e deslocado para cima; no polo (select) a regra
+   flutuante é mais fraca, por isso lá já tinha corrigido. */
+.rotulo-flutuante .chakra-field__root.campo-rotulo-acima:has(input, select) > .chakra-field__label {
   position: static;
   transform: none;
   max-width: 100%;
@@ -134,4 +138,11 @@ width: 100%;
 .rotulo-flutuante .campo-rotulo-acima select {
   text-overflow: ellipsis;
   padding-right: 2.25rem;
+}
+
+/* Nº da casa estreito (~2 dígitos visíveis; S/N continua cabendo). */
+.rotulo-flutuante input.campo-numero-casa {
+  padding-left: 0.25rem;
+  padding-right: 0.25rem;
+  font-size: 0.95rem;
 }

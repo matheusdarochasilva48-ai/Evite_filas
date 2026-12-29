@@ -1477,18 +1477,19 @@ function FormularioBase({
                               {erroCampo("rua")}
                             </Field.Root>
                             <Field.Root
-                              flex="0 0 72px"
-                              w="72px"
+                              flex="0 0 52px"
+                              w="52px"
                               minW="0"
                               data-validation-field="numero"
                               invalid={Boolean(errosValidacao.numero)}
                             >
                               <Field.Label>Nº</Field.Label>
                               <Input
+                                className="campo-numero-casa"
                                 id="numero"
                                 placeholder="Nº"
                                 aria-label="Número da casa"
-                                px="2"
+                                px="1"
                                 textAlign="center"
                                 value={formData.semNumero ? "S/N" : formData.numero}
                                 disabled={formData.semNumero}
