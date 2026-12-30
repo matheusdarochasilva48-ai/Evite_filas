@@ -170,6 +170,27 @@ Deno.serve(async (request) => {
     }, 400);
   }
   const telefoneEmergencia = texto(dados.telefoneEmergencia, 30);
+  // Emergência é de outra pessoa, nunca o telefone pessoal do usuário:
+  // se ele passar mal em local público, quem pegar a carteirinha
+  // aciona esse número para avisar o responsável.
+  const digitosComparaveis = (valor: string) => {
+    const digitos = valor.replace(/\D/g, "");
+    return digitos.length === 13 && digitos.startsWith("55")
+      ? digitos.slice(2)
+      : digitos;
+  };
+  if (
+    telefoneEmergencia &&
+    whatsappContato &&
+    digitosComparaveis(telefoneEmergencia).length >= 10 &&
+    digitosComparaveis(telefoneEmergencia) ===
+      digitosComparaveis(whatsappContato)
+  ) {
+    return jsonResponse({
+      error:
+        "O telefone de emergência não pode ser o telefone pessoal do usuário. Informe o número de outra pessoa, que possa ser acionada se o usuário passar mal e não conseguir pedir ajuda.",
+    }, 400);
+  }
   const rua = texto(dados.rua, 200);
   const bairro = texto(dados.bairro, 120);
   const cidade = texto(dados.cidade, 120);

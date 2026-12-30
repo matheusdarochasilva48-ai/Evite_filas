@@ -3,7 +3,8 @@ import { Link, useNavigate } from "react-router-dom"
 import { Button, Card, Checkbox, Field, Flex, Input, NativeSelect, Stack, Text, Textarea, Timeline } from "@chakra-ui/react"
 import { IMaskInput } from "react-imask"
 import "../components/mascaras.css"
-import { normalizarTelefoneBrasil } from "../lib/telefone"
+import { normalizarTelefoneBrasil, telefonesIguais } from "../lib/telefone"
+import { normalizarCpf } from "../../supabase/functions/_shared/cpf.ts"
 import { LuCheck, LuCircle, LuClock } from "react-icons/lu"
 import { getSupabaseClient } from "../lib/supabase"
 import { POLOS_RETIRADA } from "../lib/polosRetirada"
@@ -170,7 +171,30 @@ const rotulosMudancaSegundaVia = {
   numero: "Número de telefone",
   foto: "Foto",
   laudo: "Laudo",
-  outros: "Outros dados",
+  responsavel: "Dados do responsável",
+  endereco: "Endereço",
+  tipoSanguineo: "Tipo sanguíneo",
+  nascimento: "Data de nascimento",
+  naturalidade: "Naturalidade",
+  outros: "Outro dado (descrever)",
+}
+
+const TIPOS_SANGUINEOS = ["A-", "A+", "B-", "B+", "AB-", "AB+", "O-", "O+"]
+const UFS = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"]
+
+// Campos estruturados que a segunda via pode corrigir, já preenchidos
+// com os dados atuais para a pessoa só ajustar o que mudou.
+function dadosIniciaisSegundaVia(dados = {}) {
+  const campos = [
+    "telefoneEmergencia", "whatsappContato", "responsavelNome",
+    "responsavelCpf", "responsavelTipo", "responsavelOutro", "cep", "rua",
+    "numero", "complemento", "bairro", "cidade", "estado",
+    "tipoSanguineo", "nascimento", "naturalidadeCidade", "naturalidadeUf",
+  ]
+  const iniciais = {}
+  campos.forEach((campo) => { iniciais[campo] = dados[campo] || "" })
+  iniciais.semNumero = dados.semNumero === true
+  return iniciais
 }
 
 function dataCurta(valor) {
@@ -210,7 +234,7 @@ function PortalSolicitante() {
     const [pedidos, vias] = await Promise.all([
       cliente
         .from("solicitacoes")
-        .select("id, protocolo, tipo_carteirinha, status, criado_em, dados")
+        .select("id, protocolo, tipo_carteirinha, status, criado_em, dados, whatsapp_contato")
         .order("criado_em", { ascending: false }),
       cliente
         .from("solicitacoes_segundavia")
@@ -354,15 +378,16 @@ function PortalSolicitante() {
       setErro("Selecione o polo onde deseja retirar a segunda via.")
       return
     }
+    const dadosAtuais = solicitacao.dados || {}
     if (mudancas.numero) {
       const emergencia = String(novosDados.telefoneEmergencia || "").trim()
       const whatsapp = String(novosDados.whatsappContato || "").trim()
       if (!emergencia && !whatsapp) {
-        setErro("Informe o novo telefone para emergências ou o novo WhatsApp de contato.")
+        setErro("Informe o novo telefone de emergência ou o novo WhatsApp de contato.")
         return
       }
       if (emergencia && emergencia.replace(/\D/g, "").length < 10) {
-        setErro("Informe o telefone para emergências completo, com DDD.")
+        setErro("Informe o telefone de emergência completo, com DDD.")
         return
       }
       if (whatsapp && !normalizarTelefoneBrasil(whatsapp)) {
@@ -370,11 +395,97 @@ function PortalSolicitante() {
         return
       }
     }
+    // Emergência é de outra pessoa, nunca o telefone pessoal do
+    // usuário — vale comparando o que mudou com o que já está salvo.
+    const emergenciaFinal = mudancas.numero && novosDados.telefoneEmergencia
+      ? novosDados.telefoneEmergencia
+      : dadosAtuais.telefoneEmergencia
+    const whatsappFinal = mudancas.numero && novosDados.whatsappContato
+      ? novosDados.whatsappContato
+      : (solicitacao.whatsapp_contato || dadosAtuais.whatsappContato)
+    if (telefonesIguais(emergenciaFinal, whatsappFinal)) {
+      setErro("O telefone de emergência não pode ser o telefone pessoal do usuário. Informe o número de outra pessoa, que possa ser acionada se o usuário passar mal e não conseguir pedir ajuda.")
+      return
+    }
+    if (mudancas.responsavel) {
+      if (!String(novosDados.responsavelNome || "").trim()) {
+        setErro("Informe o nome do responsável.")
+        return
+      }
+      if (!normalizarCpf(novosDados.responsavelCpf || "")) {
+        setErro("Informe um CPF válido do responsável.")
+        return
+      }
+      if (normalizarCpf(novosDados.responsavelCpf) === normalizarCpf(dadosAtuais.cpf || "")) {
+        setErro("O CPF do responsável não pode ser o mesmo CPF do usuário.")
+        return
+      }
+    }
+    if (mudancas.endereco) {
+      if (String(novosDados.cep || "").replace(/\D/g, "").length !== 8) {
+        setErro("Informe o novo CEP completo, com 8 dígitos.")
+        return
+      }
+      const faltando = [
+        ["rua", "a rua"], ["bairro", "o bairro"],
+        ["cidade", "a cidade"], ["estado", "o estado (UF)"],
+      ].find(([campo]) => !String(novosDados[campo] || "").trim())
+      if (faltando) {
+        setErro(`Informe ${faltando[1]} do novo endereço.`)
+        return
+      }
+      if (!novosDados.semNumero && !String(novosDados.numero || "").trim()) {
+        setErro("Informe o número da casa ou marque \u201cEndereço sem número\u201d.")
+        return
+      }
+    }
+    if (mudancas.tipoSanguineo && !TIPOS_SANGUINEOS.includes(novosDados.tipoSanguineo)) {
+      setErro("Selecione o novo tipo sanguíneo.")
+      return
+    }
+    if (mudancas.nascimento) {
+      const nascimento = new Date(`${novosDados.nascimento || ""}T00:00:00`)
+      if (!novosDados.nascimento || Number.isNaN(nascimento.getTime()) || nascimento > new Date()) {
+        setErro("Informe a nova data de nascimento válida, sem ser uma data futura.")
+        return
+      }
+    }
+    if (mudancas.naturalidade &&
+        (!String(novosDados.naturalidadeCidade || "").trim() || !UFS.includes(novosDados.naturalidadeUf))) {
+      setErro("Informe a cidade e a UF de naturalidade.")
+      return
+    }
+    if (mudancas.outros && !String(novosDados.outrosDados || "").trim()) {
+      setErro("Descreva o outro dado que precisa mudar, ou desmarque essa opção.")
+      return
+    }
     setAtualizando(solicitacaoId)
     try {
+      // Só os campos do que foi marcado vão no pedido, para a equipe
+      // ver exatamente o que muda (os demais vêm preenchidos na tela
+      // só como referência).
+      const camposPorMudanca = {
+        numero: ["telefoneEmergencia", "whatsappContato"],
+        foto: ["novaFoto"],
+        laudo: ["novoLaudo"],
+        responsavel: ["responsavelNome", "responsavelCpf"],
+        endereco: ["cep", "rua", "numero", "semNumero", "complemento", "bairro", "cidade", "estado"],
+        tipoSanguineo: ["tipoSanguineo"],
+        nascimento: ["nascimento"],
+        naturalidade: ["naturalidadeCidade", "naturalidadeUf"],
+        outros: ["outrosDados"],
+      }
+      const novosDadosFiltrados = {}
+      Object.keys(mudancas).filter((chave) => mudancas[chave]).forEach((chave) => {
+        ;(camposPorMudanca[chave] || []).forEach((campo) => {
+          if (novosDados[campo] !== undefined && novosDados[campo] !== "") {
+            novosDadosFiltrados[campo] = novosDados[campo]
+          }
+        })
+      })
       const alteracoes = {
         oQueMudar: Object.keys(mudancas).filter((chave) => mudancas[chave]),
-        novosDados,
+        novosDados: novosDadosFiltrados,
         poloRetirada: poloSegundaVia,
       }
       let { error: insertError } = await supabase
@@ -499,23 +610,23 @@ function PortalSolicitante() {
                             <Text color="gray.600" fontSize="sm">Segunda via já em andamento.</Text>
                           ) : (
                             <Button colorPalette="green" variant={aberta ? "outline" : "solid"}
-                              onClick={() => { setSegundaViaAberta(aberta ? "" : sol.id); setMudancas({}); setNovosDados({}); setPoloSegundaVia(dados.poloRetirada || "") }}>
+                              onClick={() => { setSegundaViaAberta(aberta ? "" : sol.id); setMudancas({}); setNovosDados(dadosIniciaisSegundaVia({ ...dados, whatsappContato: sol.whatsapp_contato || dados.whatsappContato })); setPoloSegundaVia(dados.poloRetirada || "") }}>
                               {aberta ? "Fechar" : "Solicitar segunda via"}
                             </Button>
                           )}
                         </Flex>
                         {aberta && !viaEmAndamento && (
                           <Stack gap="3">
-                            <Text fontWeight="semibold">O que precisa mudar?</Text>
-                            {[["numero", "Número de telefone"], ["foto", "Foto"], ["laudo", "Laudo"], ["outros", "Outros dados"]].map(([chave, rotulo]) => (
+                            <Text fontWeight="bold">O que precisa mudar?</Text>
+                            {Object.entries(rotulosMudancaSegundaVia).map(([chave, rotulo]) => (
                               <Checkbox.Root key={chave} checked={Boolean(mudancas[chave])} onCheckedChange={alternar(chave)}>
                                 <Checkbox.HiddenInput />
                                 <Checkbox.Control />
-                                <Checkbox.Label>{rotulo}</Checkbox.Label>
+                                <Checkbox.Label fontWeight="semibold">{rotulo}</Checkbox.Label>
                               </Checkbox.Root>
                             ))}
                             <Text color="gray.600" fontSize="sm">
-                              Só os campos do que você marcou ficam liberados. O restante continua como está, bloqueado.
+                              Só os campos do que você marcou ficam liberados, já preenchidos com os dados atuais. Corrija só o que mudou; o restante continua como está, bloqueado.
                             </Text>
                             <Field.Root w="full" minW="0">
                               <Field.Label>Polo de preferência para retirada da carteirinha</Field.Label>
@@ -548,7 +659,7 @@ function PortalSolicitante() {
                             {mudancas.numero && (
                               <>
                                 <Field.Root>
-                                  <Field.Label>Novo telefone para emergências</Field.Label>
+                                  <Field.Label>Novo telefone de emergência (de outra pessoa)</Field.Label>
                                   <IMaskInput
                                     className="mascarados"
                                     mask="(00) 90000 - 0000"
@@ -557,6 +668,9 @@ function PortalSolicitante() {
                                     value={novosDados.telefoneEmergencia || ""}
                                     onAccept={(valor) => setNovosDados((a) => ({ ...a, telefoneEmergencia: valor }))}
                                   />
+                                  <Text color="gray.600" fontSize="xs">
+                                    De outra pessoa, nunca o telefone pessoal do usuário: se ele passar mal em local público, quem pegar a carteirinha liga para esse número e avisa o responsável.
+                                  </Text>
                                 </Field.Root>
                                 <Field.Root>
                                   <Field.Label>Novo WhatsApp de contato</Field.Label>
@@ -585,10 +699,133 @@ function PortalSolicitante() {
                                   onChange={(e) => setNovosDados((a) => ({ ...a, novoLaudo: e.target.files?.[0]?.name || "" }))} />
                               </Field.Root>
                             )}
+                            {mudancas.responsavel && (
+                              <>
+                                <Field.Root>
+                                  <Field.Label>Nome do responsável</Field.Label>
+                                  <Input value={novosDados.responsavelNome || ""}
+                                    onChange={(e) => setNovosDados((a) => ({ ...a, responsavelNome: e.target.value }))} />
+                                </Field.Root>
+                                <Field.Root>
+                                  <Field.Label>CPF do responsável</Field.Label>
+                                  <IMaskInput
+                                    className="mascarados"
+                                    mask="000.000.000-00"
+                                    placeholder="000.000.000-00"
+                                    inputMode="numeric"
+                                    value={novosDados.responsavelCpf || ""}
+                                    onAccept={(valor) => setNovosDados((a) => ({ ...a, responsavelCpf: valor }))}
+                                  />
+                                </Field.Root>
+                              </>
+                            )}
+                            {mudancas.endereco && (
+                              <>
+                                <Field.Root>
+                                  <Field.Label>CEP</Field.Label>
+                                  <IMaskInput
+                                    className="mascarados"
+                                    mask="00000-000"
+                                    placeholder="00000-000"
+                                    inputMode="numeric"
+                                    value={novosDados.cep || ""}
+                                    onAccept={(valor) => setNovosDados((a) => ({ ...a, cep: valor }))}
+                                  />
+                                </Field.Root>
+                                <Flex gap="3" wrap="wrap">
+                                  <Field.Root flex="1" minW="180px">
+                                    <Field.Label>Rua</Field.Label>
+                                    <Input value={novosDados.rua || ""}
+                                      onChange={(e) => setNovosDados((a) => ({ ...a, rua: e.target.value }))} />
+                                  </Field.Root>
+                                  <Field.Root w="110px">
+                                    <Field.Label>Número</Field.Label>
+                                    <Input value={novosDados.semNumero ? "S/N" : (novosDados.numero || "")}
+                                      disabled={Boolean(novosDados.semNumero)}
+                                      onChange={(e) => setNovosDados((a) => ({ ...a, numero: e.target.value }))} />
+                                  </Field.Root>
+                                </Flex>
+                                <Checkbox.Root checked={Boolean(novosDados.semNumero)}
+                                  onCheckedChange={(detalhes) => setNovosDados((a) => ({ ...a, semNumero: Boolean(detalhes.checked) }))}>
+                                  <Checkbox.HiddenInput />
+                                  <Checkbox.Control />
+                                  <Checkbox.Label>Endereço sem número</Checkbox.Label>
+                                </Checkbox.Root>
+                                <Field.Root>
+                                  <Field.Label>Complemento</Field.Label>
+                                  <Input value={novosDados.complemento || ""}
+                                    onChange={(e) => setNovosDados((a) => ({ ...a, complemento: e.target.value }))} />
+                                </Field.Root>
+                                <Flex gap="3" wrap="wrap">
+                                  <Field.Root flex="1" minW="150px">
+                                    <Field.Label>Bairro</Field.Label>
+                                    <Input value={novosDados.bairro || ""}
+                                      onChange={(e) => setNovosDados((a) => ({ ...a, bairro: e.target.value }))} />
+                                  </Field.Root>
+                                  <Field.Root flex="1" minW="150px">
+                                    <Field.Label>Cidade</Field.Label>
+                                    <Input value={novosDados.cidade || ""}
+                                      onChange={(e) => setNovosDados((a) => ({ ...a, cidade: e.target.value }))} />
+                                  </Field.Root>
+                                  <Field.Root w="110px">
+                                    <Field.Label>Estado (UF)</Field.Label>
+                                    <NativeSelect.Root>
+                                      <NativeSelect.Field value={novosDados.estado || ""}
+                                        onChange={(e) => setNovosDados((a) => ({ ...a, estado: e.target.value }))}>
+                                        <option value="">UF</option>
+                                        {UFS.map((uf) => <option key={uf} value={uf}>{uf}</option>)}
+                                      </NativeSelect.Field>
+                                      <NativeSelect.Indicator />
+                                    </NativeSelect.Root>
+                                  </Field.Root>
+                                </Flex>
+                              </>
+                            )}
+                            {mudancas.tipoSanguineo && (
+                              <Field.Root>
+                                <Field.Label>Tipo sanguíneo</Field.Label>
+                                <NativeSelect.Root>
+                                  <NativeSelect.Field value={novosDados.tipoSanguineo || ""}
+                                    onChange={(e) => setNovosDados((a) => ({ ...a, tipoSanguineo: e.target.value }))}>
+                                    <option value="">Selecione</option>
+                                    {TIPOS_SANGUINEOS.map((tipo) => <option key={tipo} value={tipo}>{tipo}</option>)}
+                                  </NativeSelect.Field>
+                                  <NativeSelect.Indicator />
+                                </NativeSelect.Root>
+                              </Field.Root>
+                            )}
+                            {mudancas.nascimento && (
+                              <Field.Root>
+                                <Field.Label>Data de nascimento</Field.Label>
+                                <Input type="date" value={novosDados.nascimento || ""}
+                                  onChange={(e) => setNovosDados((a) => ({ ...a, nascimento: e.target.value }))} />
+                              </Field.Root>
+                            )}
+                            {mudancas.naturalidade && (
+                              <Flex gap="3" wrap="wrap">
+                                <Field.Root flex="1" minW="180px">
+                                  <Field.Label>Cidade de naturalidade</Field.Label>
+                                  <Input value={novosDados.naturalidadeCidade || ""}
+                                    onChange={(e) => setNovosDados((a) => ({ ...a, naturalidadeCidade: e.target.value }))} />
+                                </Field.Root>
+                                <Field.Root w="110px">
+                                  <Field.Label>UF</Field.Label>
+                                  <NativeSelect.Root>
+                                    <NativeSelect.Field value={novosDados.naturalidadeUf || ""}
+                                      onChange={(e) => setNovosDados((a) => ({ ...a, naturalidadeUf: e.target.value }))}>
+                                      <option value="">UF</option>
+                                      {UFS.map((uf) => <option key={uf} value={uf}>{uf}</option>)}
+                                    </NativeSelect.Field>
+                                    <NativeSelect.Indicator />
+                                  </NativeSelect.Root>
+                                </Field.Root>
+                              </Flex>
+                            )}
                             {mudancas.outros && (
                               <Field.Root>
-                                <Field.Label>Descreva o que precisa mudar</Field.Label>
-                                <Textarea placeholder="Ex.: endereço, responsável, polo de retirada..."
+                                <Field.Label>Descreva o outro dado que precisa mudar</Field.Label>
+                                <Textarea placeholder="Use só para o que não está nas opções acima."
+                                  value={novosDados.outrosDados || ""}
                                   onChange={(e) => setNovosDados((a) => ({ ...a, outrosDados: e.target.value }))} />
                               </Field.Root>
                             )}
@@ -627,10 +864,9 @@ function PortalSolicitante() {
             )
           )
           const etapaAtual = indiceEtapaPorStatus[solicitacao.status] ?? 0
-          // Primeira via recolhível, igual às segundas vias: começa
-          // fechada se houver segunda via em andamento (o foco é ela)
-          // e aberta quando não houver. Clique na seta abre/fecha.
-          const primeiraViaAberta = primeirasViasAbertas[solicitacao.id] ?? !viaEmAndamento
+          // Todas as vias começam recolhidas ao abrir o
+          // acompanhamento; a pessoa expande a que quiser ver.
+          const primeiraViaAberta = primeirasViasAbertas[solicitacao.id] ?? false
           const polo = POLOS_RETIRADA.find(
             (opcao) => opcao.value === solicitacao.dados?.poloRetirada,
           )
@@ -647,22 +883,6 @@ function PortalSolicitante() {
               </Card.Header>
               <Card.Body>
                 <Stack gap="3">
-                  <Text>Enviado em {dataFormatada(solicitacao.criado_em)}</Text>
-                  <Flex
-                    alignItems="center"
-                    gap="2"
-                    p="3"
-                    borderRadius="md"
-                    bg={solicitacao.status === "recusada" ? "red.50" : "blue.50"}
-                    color={solicitacao.status === "recusada" ? "red.800" : "blue.900"}
-                  >
-                    {solicitacao.status === "recusada"
-                      ? <LuClock aria-hidden="true" />
-                      : <LuCheck aria-hidden="true" />}
-                    <Text fontWeight="bold">
-                      Etapa atual: {rotulosStatus[solicitacao.status] || solicitacao.status}
-                    </Text>
-                  </Flex>
                   <Stack
                     gap="3"
                     borderWidth="1px"
@@ -683,11 +903,23 @@ function PortalSolicitante() {
                       onClick={() => setPrimeirasViasAbertas((atuais) => ({ ...atuais, [solicitacao.id]: !primeiraViaAberta }))}
                     >
                       <Text fontWeight="bold">
-                        Primeira via — {rotulosStatus[solicitacao.status] || solicitacao.status}
+                        1ª via — {rotulosStatus[solicitacao.status] || solicitacao.status}
                       </Text>
                       <Text aria-hidden="true" fontSize="lg">{primeiraViaAberta ? "▴" : "▾"}</Text>
                     </Button>
                     {primeiraViaAberta && (
+                  <>
+                  <Text color="gray.600" fontSize="sm">
+                    Enviado em {dataFormatada(solicitacao.criado_em)}
+                    {" · "}Etapa atual: {rotulosStatus[solicitacao.status] || solicitacao.status}
+                  </Text>
+                  {cartaoDisponivel && (
+                    <Button asChild alignSelf="flex-start" colorPalette="blue">
+                      <Link to={`/carteirinha/${solicitacao.id}`}>
+                        Ver minha carteirinha (1ª via)
+                      </Link>
+                    </Button>
+                  )}
                   <Timeline.Root size="md">
                     {etapasProcesso.map((etapa, indice) => {
                       const atual = indice === etapaAtual
@@ -744,12 +976,13 @@ function PortalSolicitante() {
                       )
                     })}
                   </Timeline.Root>
+                  </>
                     )}
                   </Stack>
-                  {viasDoPedido.map((via, indiceVia) => {
-                    // Mais recente aberta; anteriores recolhidas para a
-                    // página não crescer. Clique na seta abre/fecha.
-                    const viaAberta = viasAbertas[via.id] ?? indiceVia === 0
+                  {viasDoPedido.map((via) => {
+                    // Recolhida ao abrir, igual à primeira via; a
+                    // pessoa expande a que quiser ver.
+                    const viaAberta = viasAbertas[via.id] ?? false
                     const etapaViaAtual = indiceEtapaSegundaVia[via.status] ?? 0
                     const mudancasVia = (via.alteracoes?.oQueMudar || [])
                       .map((chave) => rotulosMudancaSegundaVia[chave] || chave)
@@ -778,7 +1011,7 @@ function PortalSolicitante() {
                           onClick={() => setViasAbertas((atuais) => ({ ...atuais, [via.id]: !viaAberta }))}
                         >
                           <Text fontWeight="bold">
-                            Segunda via de {dataCurta(via.criado_em)} — {rotulosSegundaVia[via.status] || via.status}
+                            2ª via de {dataCurta(via.criado_em)} — {rotulosSegundaVia[via.status] || via.status}
                           </Text>
                           <Text aria-hidden="true" fontSize="lg">{viaAberta ? "▴" : "▾"}</Text>
                         </Button>
@@ -791,10 +1024,17 @@ function PortalSolicitante() {
                           </Text>
                           {mudancasVia.length > 0 && (
                             <Text color="gray.600" fontSize="sm">
-                              O que precisa mudar: {mudancasVia.join(", ")}
+                              <Text as="span" fontWeight="semibold">O que precisa mudar:</Text> {mudancasVia.join(", ")}
                             </Text>
                           )}
                         </Stack>
+                        {["aprovada", "emitida", "disponivel_para_retirada", "entregue"].includes(via.status) && cartaoDisponivel && (
+                          <Button asChild alignSelf="flex-start" colorPalette="blue">
+                            <Link to={`/carteirinha/${solicitacao.id}?segundaVia=${via.id}`}>
+                              Ver minha carteirinha (2ª via de {dataCurta(via.criado_em)})
+                            </Link>
+                          </Button>
+                        )}
                         <Timeline.Root size="md">
                           {etapasSegundaVia.map((etapa, indice) => {
                             const atual = indice === etapaViaAtual
@@ -861,13 +1101,6 @@ function PortalSolicitante() {
                       </Stack>
                     )
                   })}
-                  {cartaoDisponivel && (
-                    <Button asChild alignSelf="flex-start" colorPalette="blue">
-                      <Link to={`/carteirinha/${solicitacao.id}`}>
-                        Ver minha carteirinha
-                      </Link>
-                    </Button>
-                  )}
                   {["aprovada", "emitida", "disponivel_para_retirada", "entregue"].includes(solicitacao.status) &&
                     !cartaoDisponivel && (
                       <Text color="gray.600">

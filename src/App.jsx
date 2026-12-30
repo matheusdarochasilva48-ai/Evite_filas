@@ -55,6 +55,14 @@ function App() {
         <a href="mailto:matheusdarochasilva48@gmail.com" style={{ color: "#475569", textDecoration: "underline" }}>
           matheusdarochasilva48@gmail.com
         </a>
+        <br />
+        <a href="https://www.linkedin.com/in/matheus-da-rocha-silva-50916622b" target="_blank" rel="noreferrer" style={{ color: "#475569", textDecoration: "underline" }}>
+          LinkedIn
+        </a>
+        {" · "}
+        <a href="https://github.com/matheusdarochasilva48-ai" target="_blank" rel="noreferrer" style={{ color: "#475569", textDecoration: "underline" }}>
+          GitHub
+        </a>
       </footer>
     </BrowserRouter>
     </>

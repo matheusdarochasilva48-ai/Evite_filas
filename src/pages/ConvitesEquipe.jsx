@@ -694,7 +694,7 @@ function ConvitesEquipe() {
       const XLSX = await import("xlsx")
       const idsVisiveis = new Set(solicitacoesVisiveis.map((solicitacao) => solicitacao.id))
       const viasExportar = segundasVias.filter((via) => idsVisiveis.has(via.solicitacaoId))
-      const rotulosMudanca = { numero: "Número de telefone", foto: "Foto", laudo: "Laudo", outros: "Outros dados" }
+      const rotulosMudanca = { numero: "Número de telefone", foto: "Foto", laudo: "Laudo", responsavel: "Dados do responsável", endereco: "Endereço", tipoSanguineo: "Tipo sanguíneo", nascimento: "Data de nascimento", naturalidade: "Naturalidade", outros: "Outro dado (descrever)" }
       const abaSolicitacoes = [
         ["Nome", "Protocolo", "Tipo", "Status", "Polo de retirada", "Data da solicitação", "Entregue em", "Arquivada em", "Convite", "Acesso ao portal"],
         ...solicitacoesVisiveis.map((solicitacao) => [
@@ -740,6 +740,26 @@ function ConvitesEquipe() {
     }
   }
 
+
+  // Pedidos de segunda via só aparecem no filtro "Segunda via" —
+  // nunca soltos abaixo das outras abas (Todas, Recebidas etc.).
+  const segundasViasVisiveis = filtroStatus !== "segunda_via" ? [] : segundasVias
+    .filter((via) => {
+      const original = solicitacoes.find((sol) =>
+        sol.id === via.solicitacaoId || sol.protocolo === via.protocolo)
+      if (filtroTipo !== "todos" &&
+          (via.tipoCarteirinha || original?.tipoCarteirinha) !== filtroTipo) return false
+      if (filtroPolo !== "todos" &&
+          (via.poloRetirada || via.alteracoes?.poloRetirada || original?.poloRetirada) !== filtroPolo) return false
+      if (filtroAcesso !== "todos" && original &&
+          (filtroAcesso === "ativado" ? !original.vinculada : original.vinculada)) return false
+      if (termoBusca &&
+          !normalizarBusca(via.nome || original?.nome).includes(termoBusca) &&
+          !normalizarBusca(via.protocolo).includes(termoBusca) &&
+          !(digitosBusca.length >= 3 &&
+            apenasDigitos(original?.dadosFormulario?.cpf).includes(digitosBusca))) return false
+      return true
+    })
 
   const statusAberto = (s) => !s.arquivadaEm && !["entregue", "recusada"].includes(s.status)
   const cpfDe = (s) => apenasDigitos(s.dadosFormulario?.cpf)
@@ -1317,7 +1337,9 @@ function ConvitesEquipe() {
         {solicitacoes.length > 0 && (
           <Flex justifyContent="space-between" alignItems="center" gap="3" wrap="wrap">
             <Text color="gray.600" fontSize="sm" role="status">
-              Mostrando {solicitacoesVisiveis.length} de {solicitacoes.length} solicitação(ões).
+              {filtroStatus === "segunda_via"
+                ? `Mostrando ${segundasViasVisiveis.length} de ${segundasVias.length} pedido(s) de segunda via.`
+                : `Mostrando ${solicitacoesVisiveis.length} de ${solicitacoes.length} solicitação(ões).`}
             </Text>
             <Flex gap="1" wrap="wrap">
               <Button
@@ -1340,13 +1362,13 @@ function ConvitesEquipe() {
           </Flex>
         )}
 
-        {solicitacoes.length > 0 && solicitacoesVisiveis.length === 0 && (
+        {solicitacoes.length > 0 && filtroStatus !== "segunda_via" && solicitacoesVisiveis.length === 0 && (
           <Text color="gray.600">
             Nenhuma solicitação encontrada com esses filtros. Limpe a busca ou troque o status, o tipo ou o polo.
           </Text>
         )}
 
-        {unidadesFila.map((unidade) => {
+        {filtroStatus !== "segunda_via" && unidadesFila.map((unidade) => {
           if (!unidade.conjunta) return renderCartaoSolicitacao(unidade.itens[0])
           const ativa = unidade.itens.find((i) => i.id === abaPorGrupo[unidade.chave]) || unidade.itens[0]
           const nomeResponsavel = unidade.itens[0].dadosFormulario?.responsavelNome
@@ -1991,17 +2013,23 @@ function ConvitesEquipe() {
           </Portal>
         </Dialog.Root>
 
-        {segundasVias.length > 0 && (
+        {filtroStatus === "segunda_via" && segundasViasVisiveis.length === 0 && (
+          <Text color="gray.600">
+            Nenhum pedido de segunda via encontrado com esses filtros.
+          </Text>
+        )}
+
+        {segundasViasVisiveis.length > 0 && (
           <Stack gap="3">
             <Text textStyle="xl" fontWeight="bold">Pedidos de segunda via</Text>
-            {segundasVias.slice().sort((a, b) => {
+            {segundasViasVisiveis.slice().sort((a, b) => {
               const concluida = (via) => ["entregue", "recusada"].includes(via.status) ? 1 : 0
               return concluida(a) - concluida(b) ||
                 new Date(b.criadoEm) - new Date(a.criadoEm)
             }).map((via) => {
               const original = solicitacoes.find((sol) =>
                 sol.id === via.solicitacaoId || sol.protocolo === via.protocolo)
-              const rotulosMudanca = { numero: "Número de telefone", foto: "Foto", laudo: "Laudo", outros: "Outros dados" }
+              const rotulosMudanca = { numero: "Número de telefone", foto: "Foto", laudo: "Laudo", responsavel: "Dados do responsável", endereco: "Endereço", tipoSanguineo: "Tipo sanguíneo", nascimento: "Data de nascimento", naturalidade: "Naturalidade", outros: "Outro dado (descrever)" }
               const mudancas = via.alteracoes?.oQueMudar || []
               const novos = via.alteracoes?.novosDados || {}
               return (
@@ -2017,7 +2045,7 @@ function ConvitesEquipe() {
                       <Text>Status da segunda via: {rotulosStatus[via.status] || via.status}</Text>
                       {mudancas.length > 0 ? (
                         <Text color="gray.700">
-                          O que precisa mudar: {mudancas.map((m) => rotulosMudanca[m] || m).join(", ")}
+                          <strong>O que precisa mudar:</strong> {mudancas.map((m) => rotulosMudanca[m] || m).join(", ")}
                         </Text>
                       ) : (
                         <Text color="gray.600">
@@ -2028,6 +2056,18 @@ function ConvitesEquipe() {
                       {novos.whatsappContato && <Text color="gray.700">Novo WhatsApp: {formatarTelefoneBrasil(novos.whatsappContato)}</Text>}
                       {novos.novaFoto && <Text color="gray.700">Nova foto informada: {novos.novaFoto}</Text>}
                       {novos.novoLaudo && <Text color="gray.700">Novo laudo informado: {novos.novoLaudo}</Text>}
+                      {novos.responsavelNome && <Text color="gray.700">Novo nome do responsável: {novos.responsavelNome}</Text>}
+                      {novos.responsavelCpf && <Text color="gray.700">Novo CPF do responsável: {novos.responsavelCpf}</Text>}
+                      {(novos.rua || novos.cep) && (
+                        <Text color="gray.700">
+                          Novo endereço: {[novos.rua, novos.semNumero ? "S/N" : novos.numero, novos.complemento, novos.bairro, novos.cidade && `${novos.cidade}/${novos.estado || ""}`, novos.cep && `CEP ${novos.cep}`].filter(Boolean).join(", ")}
+                        </Text>
+                      )}
+                      {novos.tipoSanguineo && <Text color="gray.700">Novo tipo sanguíneo: {novos.tipoSanguineo}</Text>}
+                      {novos.nascimento && <Text color="gray.700">Nova data de nascimento: {formatarData(novos.nascimento)}</Text>}
+                      {(novos.naturalidadeCidade || novos.naturalidadeUf) && (
+                        <Text color="gray.700">Nova naturalidade: {[novos.naturalidadeCidade, novos.naturalidadeUf].filter(Boolean).join("/")}</Text>
+                      )}
                       {novos.outrosDados && <Text color="gray.700">Descrição: {novos.outrosDados}</Text>}
                       <Text color="gray.700">
                         Polo de retirada da segunda via: {POLOS_RETIRADA.find(

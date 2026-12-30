@@ -12,7 +12,7 @@ import { HiDotsCircleHorizontal } from "react-icons/hi";
 import { FaIdCard } from "react-icons/fa";
 import { ImHome } from "react-icons/im";
 import { enviarSolicitacao } from "../lib/solicitacoes"
-import { normalizarTelefoneBrasil } from "../lib/telefone"
+import { normalizarTelefoneBrasil, telefonesIguais } from "../lib/telefone"
 import { POLOS_RETIRADA } from "../lib/polosRetirada"
 import { getSupabaseClient } from "../lib/supabase"
 import { pedirConviteWhatsApp } from "../lib/contatoEquipe"
@@ -158,7 +158,7 @@ const nomesCamposObrigatorios = {
   responsavelOutro: "Vínculo do responsável",
   responsavelNome: "Nome do responsável",
   responsavelCpf: "CPF do responsável",
-  telefoneEmergencia: "Telefone para emergências",
+  telefoneEmergencia: "Telefone de emergência (de outra pessoa)",
   cep: "CEP",
   rua: "Rua",
   numero: "Número da casa",
@@ -569,7 +569,16 @@ function FormularioBase({
       )
     }
     if (formData.telefoneEmergencia.replace(/\D/g, "").length < 10) {
-      adicionarProblema("telefoneEmergencia", 1, "Informe o telefone para emergências completo, com DDD.")
+      adicionarProblema("telefoneEmergencia", 1, "Informe o telefone de emergência completo, com DDD.")
+    } else if (telefonesIguais(formData.telefoneEmergencia, formData.whatsappContato)) {
+      // Emergência é de outra pessoa: se o usuário passar mal em local
+      // público, quem pegar a carteirinha aciona esse número. Não pode
+      // ser o telefone pessoal do próprio usuário.
+      adicionarProblema(
+        "telefoneEmergencia",
+        1,
+        "O telefone de emergência não pode ser o telefone pessoal do usuário. Informe o número de outra pessoa, que possa ser acionada se o usuário passar mal e não conseguir pedir ajuda.",
+      )
     }
     if (!normalizarTelefoneBrasil(formData.whatsappContato)) {
       adicionarProblema(
@@ -1372,7 +1381,7 @@ function FormularioBase({
                           data-validation-field="telefoneEmergencia"
                           invalid={Boolean(errosValidacao.telefoneEmergencia)}
                         >
-                          <Field.Label>Telefone para emergências</Field.Label>
+                          <Field.Label>Telefone de emergência (de outra pessoa)</Field.Label>
                           <IMaskInput
                             className="mascarados"
                             mask="(00) 90000 - 0000"
@@ -1380,6 +1389,9 @@ function FormularioBase({
                             value={formData.telefoneEmergencia}
                             onAccept={(valor) => atualizarCampo("telefoneEmergencia", valor)}
                           />
+                          <Text color="gray.600" fontSize="xs">
+                            De outra pessoa, nunca o telefone pessoal do usuário: se ele passar mal em local público, quem pegar a carteirinha liga para esse número e avisa o responsável.
+                          </Text>
                           {erroCampo("telefoneEmergencia")}
                         </Field.Root>
                       </Stack>
@@ -1861,7 +1873,7 @@ function FormularioBase({
                             ["Nome do responsável", formData.responsavelNome],
                             ["CPF do responsável", formData.responsavelCpf],
                             ["WhatsApp de contato", formData.whatsappContato],
-                            ["Telefone para emergências", formData.telefoneEmergencia],
+                            ["Telefone de emergência (de outra pessoa)", formData.telefoneEmergencia],
                           ],
                         },
                         {

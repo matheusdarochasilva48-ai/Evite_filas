@@ -160,6 +160,23 @@ Deno.serve(async (request) => {
           "Informe o WhatsApp do usuário ou responsável completo, com DDD. A equipe precisa dele para entrar em contato.",
       }, 400);
     }
+    const digitosComparaveis = (valor: string) => {
+      const digitos = valor.replace(/\D/g, "");
+      return digitos.length === 13 && digitos.startsWith("55")
+        ? digitos.slice(2)
+        : digitos;
+    };
+    if (
+      editados.telefoneEmergencia &&
+      digitosComparaveis(String(editados.telefoneEmergencia)).length >= 10 &&
+      digitosComparaveis(String(editados.telefoneEmergencia)) ===
+        digitosComparaveis(whatsappNovo)
+    ) {
+      return jsonResponse({
+        error:
+          "O telefone de emergência não pode ser o telefone pessoal do usuário. Informe o número de outra pessoa, que possa ser acionada se o usuário passar mal e não conseguir pedir ajuda.",
+      }, 400);
+    }
 
     const obrigatorios = [
       "nome",

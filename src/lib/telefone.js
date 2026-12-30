@@ -10,3 +10,18 @@ export function formatarTelefoneBrasil(valor) {
   const digitos = telefone.slice(3)
   return `+55 (${digitos.slice(0, 2)}) ${digitos.slice(2, 7)} - ${digitos.slice(7)}`
 }
+
+// Dígitos comparáveis de um telefone brasileiro, sem o DDI 55, para
+// conferir se dois números são o mesmo (ex.: emergência x WhatsApp).
+export function digitosTelefoneComparavel(valor) {
+  const digitos = String(valor || "").replace(/\D/g, "")
+  return digitos.length === 13 && digitos.startsWith("55")
+    ? digitos.slice(2)
+    : digitos
+}
+
+export function telefonesIguais(a, b) {
+  const da = digitosTelefoneComparavel(a)
+  const db = digitosTelefoneComparavel(b)
+  return da.length >= 10 && da === db
+}

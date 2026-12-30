@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import { useNavigate, useParams } from "react-router-dom"
+import { useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { Box, Button, Flex, Spinner, Stack, Text } from "@chakra-ui/react"
 import cipteaFrente from "../assets/Ciptea frente.png"
 import cipteaVerso from "../assets/Ciptea verso.png"
@@ -30,6 +30,8 @@ async function mensagemDoErro(error) {
 
 function CarteirinhaOficial() {
   const { id } = useParams()
+  const [searchParams] = useSearchParams()
+  const segundaViaId = searchParams.get("segundaVia") || ""
   const navigate = useNavigate()
   const [cartao, setCartao] = useState(null)
   const [ehEquipe, setEhEquipe] = useState(false)
@@ -101,7 +103,7 @@ function CarteirinhaOficial() {
 
         const { data, error: cardError } = await supabase.functions.invoke(
           "get-applicant-card",
-          { body: { id } },
+          { body: { id, segundaViaId: segundaViaId || undefined } },
         )
         if (cardError) {
           throw new Error(await mensagemDoErro(cardError))
@@ -126,7 +128,7 @@ function CarteirinhaOficial() {
     return () => {
       ativo = false
     }
-  }, [id, navigate])
+  }, [id, navigate, segundaViaId])
 
   const imagens = cartao
     ? imagensPorTipo[cartao.solicitacao.tipoCarteirinha]
@@ -137,10 +139,15 @@ function CarteirinhaOficial() {
       <Stack w="full" maxW="3xl" gap="5">
         <Flex justifyContent="space-between" alignItems="center" gap="3" wrap="wrap">
           <Stack gap="1">
-            <Text textStyle="2xl" fontWeight="bold">Carteirinha finalizada</Text>
+            <Text textStyle="2xl" fontWeight="bold">
+              {cartao?.segundaVia ? "Carteirinha finalizada (2ª via)" : "Carteirinha finalizada (1ª via)"}
+            </Text>
             {cartao && (
               <Text color="gray.600">
                 Protocolo: {cartao.solicitacao.protocolo}
+                {cartao.segundaVia?.criadoEm && (
+                  <> · 2ª via solicitada em {new Intl.DateTimeFormat("pt-BR").format(new Date(cartao.segundaVia.criadoEm))}</>
+                )}
               </Text>
             )}
           </Stack>

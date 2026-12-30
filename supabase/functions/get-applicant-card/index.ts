@@ -43,6 +43,12 @@ Deno.serve(async (request) => {
   if (!UUID_PATTERN.test(id)) {
     return jsonResponse({ error: "Solicitação não encontrada." }, 404);
   }
+  const segundaViaId = typeof body.segundaViaId === "string"
+    ? body.segundaViaId
+    : "";
+  if (segundaViaId && !UUID_PATTERN.test(segundaViaId)) {
+    return jsonResponse({ error: "Segunda via não encontrada." }, 404);
+  }
 
   let supabase;
   try {
@@ -115,6 +121,44 @@ Deno.serve(async (request) => {
       error: "A equipe precisa registrar os CID(s) e a condição aprovados antes da emissão.",
     }, 409);
   }
+  // Carteirinha de uma segunda via específica: mostra os dados como
+  // aquela via foi finalizada, aplicando as alterações estruturadas
+  // pedidas nela sobre os dados da solicitação original.
+  let segundaVia = null;
+  let dadosCartao = solicitacao.dados;
+  if (segundaViaId) {
+    const { data: via, error: viaError } = await supabase
+      .from("solicitacoes_segundavia")
+      .select("id, solicitacao_id, status, criado_em, alteracoes")
+      .eq("id", segundaViaId)
+      .maybeSingle();
+    if (viaError) {
+      console.error("Falha ao carregar segunda via:", viaError.code);
+      return jsonResponse({ error: "Não foi possível carregar a segunda via." }, 500);
+    }
+    if (!via || via.solicitacao_id !== solicitacao.id) {
+      return jsonResponse({ error: "Segunda via não encontrada." }, 404);
+    }
+    if (!CARD_STATUSES.includes(via.status)) {
+      return jsonResponse({
+        error: "A carteirinha da segunda via ficará disponível após a aprovação do pedido.",
+      }, 409);
+    }
+    const novos = (via.alteracoes?.novosDados || {}) as Record<string, unknown>;
+    const camposAplicaveis = [
+      "telefoneEmergencia", "responsavelNome", "responsavelCpf", "cep",
+      "rua", "numero", "semNumero", "complemento", "bairro", "cidade",
+      "estado", "tipoSanguineo", "nascimento", "naturalidadeCidade",
+      "naturalidadeUf",
+    ];
+    dadosCartao = { ...solicitacao.dados };
+    for (const campo of camposAplicaveis) {
+      if (novos[campo] !== undefined && novos[campo] !== "") {
+        dadosCartao[campo] = novos[campo];
+      }
+    }
+    segundaVia = { id: via.id, status: via.status, criadoEm: via.criado_em };
+  }
   if (!solicitacao.qr_token) {
     console.error("Token do laudo ausente para solicitação aprovada:", id);
     return jsonResponse({ error: "O QR do laudo ainda não está disponível." }, 503);
@@ -152,9 +196,10 @@ Deno.serve(async (request) => {
       id: solicitacao.id,
       protocolo: solicitacao.protocolo,
       tipoCarteirinha: solicitacao.tipo_carteirinha,
-      dados: solicitacao.dados,
+      dados: dadosCartao,
       status: solicitacao.status,
     },
+    segundaVia,
     fotoUrl: foto.signedUrl,
     qrUrl: laudoUrl.toString(),
   });
