@@ -187,21 +187,41 @@ function CardFace({
       {coberturas.map((cobertura) => (
         <Box
           key={cobertura.nome}
-          aria-hidden="true"
+          className="carteirinha-placeholder-generico"
           style={{
             position: "absolute",
             display: "flex",
+            flexDirection: "column",
             alignItems: "center",
             justifyContent: "center",
-            color: "#fff",
-            fontWeight: 700,
-            fontSize: "clamp(10px, 3.5cqw, 16px)",
+            gap: "0.35em",
+            boxSizing: "border-box",
+            padding: "2% 4%",
+            color: cobertura.corTexto || "#fff",
+            fontFamily: '"Neulis", Arial, sans-serif',
+            fontWeight: 800,
+            fontSize: cobertura.fonte || "clamp(7px, 4cqw, 12px)",
+            lineHeight: 1.15,
             textAlign: "center",
             zIndex: 1,
             ...cobertura.posicao,
           }}
         >
-          Oculto na prévia
+          <span
+            style={{
+              border: `1.5px dashed ${cobertura.corTexto || "#fff"}`,
+              borderRadius: "8px",
+              padding: "0.45em 0.7em",
+              maxWidth: "100%",
+            }}
+          >
+            {cobertura.texto}
+            {cobertura.subtexto && (
+              <span style={{ display: "block", fontWeight: 600, fontSize: "0.78em", marginTop: "0.3em" }}>
+                {cobertura.subtexto}
+              </span>
+            )}
+          </span>
         </Box>
       ))}
       {mostrarMarcaDagua && (
@@ -231,9 +251,12 @@ function CarteirinhaPreview({
   qrValue = "",
 }) {
   const [ladoVisivel, setLadoVisivel] = useState("frente")
-  // Prévia do solicitante: blocos opacos sobre assinatura do secretário,
-  // símbolo da secretaria/prefeitura e faixa da lei (arte é imagem única).
-  const usarPreviaSegura = previaSegura || !modoOficial
+  // Versão demonstrativa/genérica (31/12/2026): a arte original traz logo,
+  // secretaria, assinatura e lei de um município específico embutidos na
+  // imagem. Coberturas com placeholders genéricos ficam SEMPRE visíveis
+  // (prévia, impressão e PDF), indicando onde cada prefeitura coloca os
+  // seus dados. previaSegura é aceito por compatibilidade e não muda nada.
+  void previaSegura
   const frenteExibida = frenteSrc
   const versoExibido = versoSrc
   const localNascimento = [dados.naturalidadeCidade, dados.naturalidadeUf]
@@ -269,20 +292,64 @@ function CarteirinhaPreview({
   ]
 
   const corCobertura = tipo === "ciptea" ? "#074da2" : "#148c3c"
-  const coberturasFrente = !usarPreviaSegura ? [] : tipo === "ciptea"
+  const corLei = tipo === "ciptea" ? "#074da2" : "#0b6e2f"
+  const coberturaLei = {
+    nome: "lei",
+    texto: "TENHO DIREITO AO ATENDIMENTO PRIORITÁRIO",
+    subtexto: "Aqui entra a lei municipal aprovada que garante este direito",
+    corTexto: corLei,
+    fonte: "clamp(7px, 4.4cqw, 13px)",
+    posicao: { left: "0", top: "87.4%", width: "100%", height: "12.6%", background: "#ffeb00" },
+  }
+  const coberturasFrente = tipo === "ciptea"
     ? [
-        { nome: "logo-secretaria", posicao: { left: "0", top: "73%", width: "100%", height: "14.5%", background: corCobertura } },
-        { nome: "lei", posicao: { left: "0", top: "87.5%", width: "100%", height: "12.5%", background: corCobertura } },
+        {
+          nome: "logo-prefeitura",
+          texto: "Aqui vai a logo da prefeitura",
+          subtexto: "e o nome da secretaria responsável",
+          posicao: { left: "0", top: "72.8%", width: "100%", height: "14.6%", background: corCobertura },
+        },
+        coberturaLei,
       ]
     : [
-        { nome: "logo-secretaria", posicao: { left: "39%", top: "72.5%", width: "61%", height: "8.5%", background: corCobertura } },
-        { nome: "lei", posicao: { left: "0", top: "87.5%", width: "100%", height: "12.5%", background: corCobertura } },
+        {
+          nome: "logo-prefeitura",
+          texto: "Aqui vai a logo da prefeitura",
+          subtexto: "e o nome da secretaria responsável",
+          fonte: "clamp(6px, 3.6cqw, 11px)",
+          posicao: { left: "38.5%", top: "72.2%", width: "61.5%", height: "15.2%", background: corCobertura },
+        },
+        coberturaLei,
       ]
-  const coberturasVerso = !usarPreviaSegura ? [] : [
-    { nome: "logo", posicao: { left: "64%", top: "38.5%", width: "36%", height: "8.5%", background: corCobertura } },
-    { nome: "secretaria", posicao: { left: "0", top: "48%", width: "100%", height: "8.5%", background: corCobertura } },
-    { nome: "assinatura", posicao: { left: "0", top: "57%", width: "69%", height: "17.5%", background: corCobertura } },
-    { nome: "lei", posicao: { left: "0", top: "87.5%", width: "100%", height: "12.5%", background: corCobertura } },
+  const coberturasVerso = [
+    {
+      nome: "logo-prefeitura",
+      texto: "Aqui vai a logo da prefeitura",
+      fonte: "clamp(5px, 3cqw, 9px)",
+      posicao: { left: "65.5%", top: "38.2%", width: "34.5%", height: "8.8%", background: corCobertura },
+    },
+    {
+      nome: "secretaria",
+      texto: "Aqui vai o nome da secretaria responsável",
+      fonte: "clamp(6px, 3.8cqw, 11px)",
+      posicao: { left: "0", top: "47.6%", width: "100%", height: "9%", background: corCobertura },
+    },
+    {
+      nome: "assinatura",
+      texto: "Aqui vai a assinatura do secretário(a)",
+      subtexto: "Nome e cargo do secretário(a)",
+      corTexto: "#243044",
+      fonte: "clamp(6px, 3.8cqw, 11px)",
+      posicao: {
+        left: "4.5%",
+        top: "57.2%",
+        width: "64%",
+        height: "16.6%",
+        background: "#fff",
+        borderRadius: "12px",
+      },
+    },
+    coberturaLei,
   ]
 
   if (modoOficial) {

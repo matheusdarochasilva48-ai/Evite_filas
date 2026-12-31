@@ -303,3 +303,11 @@
     transition: none;
   }
 }
+
+/* Placeholders genéricos da versão demonstrativa (logo/secretaria/
+   assinatura/lei): cores fiéis na impressão e no PDF. */
+.carteirinha-placeholder-generico,
+.carteirinha-placeholder-generico * {
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
