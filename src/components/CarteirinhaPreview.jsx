@@ -2,6 +2,7 @@ import { Box, Button, Image, Stack, Text } from "@chakra-ui/react"
 import { useRef, useState } from "react"
 import { QRCodeSVG } from "qrcode.react"
 import { useArtesCarteirinha } from "../lib/arteCarteirinha"
+import { camposDaFace, useLayoutsCarteirinha } from "../lib/layoutCarteirinha"
 import "./carteirinha-preview.css"
 
 function limitar(valor, minimo, maximo) {
@@ -56,6 +57,8 @@ function CardFace({
   mostrarMarcaDagua = true,
   ajustavel = true,
   campos,
+  posicaoFoto = null,
+  posicaoQr = null,
   coberturas = [],
   className = "",
   ariaHidden = false,
@@ -133,6 +136,7 @@ function CardFace({
       {mostrarFoto && (fotoSrc ? (
         <Box
           className="carteirinha-preview-photo-frame"
+          style={posicaoFoto || undefined}
           onPointerDown={ajustavel ? iniciarAjusteFoto : undefined}
           onPointerMove={ajustavel ? moverAjusteFoto : undefined}
           onPointerUp={ajustavel ? encerrarAjusteFoto : undefined}
@@ -155,12 +159,12 @@ function CardFace({
           />
         </Box>
       ) : (
-        <Box className="carteirinha-preview-photo-frame">
+        <Box className="carteirinha-preview-photo-frame" style={posicaoFoto || undefined}>
           <Box className="carteirinha-preview-photo-placeholder">Foto 3x4</Box>
         </Box>
       ))}
       {qrValue && (
-        <Box className="carteirinha-preview-qr-placeholder" aria-label="QR code público do laudo">
+        <Box className="carteirinha-preview-qr-placeholder" style={posicaoQr || undefined} aria-label="QR code público do laudo">
           <QRCodeSVG
             value={qrValue}
             size={256}
@@ -171,7 +175,7 @@ function CardFace({
         </Box>
       )}
       {mostrarQrPendente && (
-        <Box className="carteirinha-preview-qr-placeholder">
+        <Box className="carteirinha-preview-qr-placeholder" style={posicaoQr || undefined}>
           <Text>QR do laudo</Text>
           <Text fontSize="0.8em">após análise</Text>
         </Box>
@@ -261,6 +265,7 @@ function CarteirinhaPreview({
   // compatibilidade e não muda nada.
   void previaSegura
   const artes = useArtesCarteirinha()
+  const layouts = useLayoutsCarteirinha()
   const arteFrente = artes[`${tipo}-frente`]
   const arteVerso = artes[`${tipo}-verso`]
   const frenteExibida = arteFrente?.url || frenteSrc
@@ -269,7 +274,7 @@ function CarteirinhaPreview({
     .filter(Boolean)
     .join(" - ") || "Naturalidade"
   const localEData = `${localNascimento} • ${formatarDataNascimento(dados.nascimento)}`
-  const camposFrente = tipo === "ciptea"
+  let camposFrente = tipo === "ciptea"
     ? [
         { nome: "usuario", valor: (dados.nome || "Nome do usuário").toLocaleUpperCase("pt-BR"), classe: `carteirinha-preview-name ${String(dados.nome || "").length > 26 ? "carteirinha-preview-name-longo" : ""}`, posicao: { left: "5%", top: "48.7%", width: "90%", textAlign: "center" } },
         { nome: "cid", valor: dados.cidsAprovados || "F84", classe: classePorTamanho(dados.cidsAprovados, 8, 14), posicao: { left: "7.3%", top: "60%", width: "20.5%" } },
@@ -290,12 +295,54 @@ function CarteirinhaPreview({
           : []),
       ]
 
-  const camposVerso = [
+  let camposVerso = [
     { nome: "responsavel", valor: dados.responsavelNome || "Nome completo", classe: classePorTamanho(dados.responsavelNome, 30, 42), posicao: { left: "7.3%", top: "21%", width: "85.5%" } },
     { nome: "endereco", valor: montarEndereco(dados), classe: `carteirinha-preview-address ${classePorTamanho(montarEndereco(dados), 95, 130)}`, posicao: { left: "7.3%", top: "30%", width: "85.5%", height: "12%" } },
     { nome: "cpf", valor: dados.responsavelCpf || "CPF do responsável", posicao: { left: "7.3%", top: "43.2%", width: "56%" } },
     { nome: "telefone", valor: dados.telefoneEmergencia || "Telefone para emergências", classe: "carteirinha-preview-phone", posicao: { left: "10%", top: "82.4%", width: "80%", textAlign: "center" } },
   ]
+
+  // Layout editável (editor da equipe): posições salvas no Supabase
+  // valem aqui e, como este componente é o mesmo da prévia, do
+  // acompanhamento, da impressão e do PDF, vale em tudo. Sem layout
+  // salvo, camposDaFace devolve as posições padrão de sempre.
+  const mapaFrente = Object.fromEntries(
+    camposDaFace(layouts, `${tipo}-frente`).map((item) => [item.id, item]),
+  )
+  const mapaVerso = Object.fromEntries(
+    camposDaFace(layouts, `${tipo}-verso`).map((item) => [item.id, item]),
+  )
+  const aplicarLayout = (campos, mapa) => campos
+    .filter((campo) => mapa[campo.nome]?.visivel !== false)
+    .map((campo) => {
+      const item = mapa[campo.nome]
+      if (!item) return campo
+      return {
+        ...campo,
+        posicao: {
+          left: `${item.left}%`,
+          top: `${item.top}%`,
+          width: `${item.width}%`,
+          ...(item.height != null ? { height: `${item.height}%` } : {}),
+          textAlign: item.alinhamento,
+          ...(item.cor ? { color: item.cor } : {}),
+          ...(item.escalaFonte !== 1
+            ? { fontSize: `${(item.fonte * item.escalaFonte).toFixed(2)}cqw` }
+            : {}),
+        },
+      }
+    })
+  const caixaDe = (item) => (item ? {
+    left: `${item.left}%`,
+    top: `${item.top}%`,
+    width: `${item.width}%`,
+    ...(item.height != null ? { height: `${item.height}%` } : {}),
+    ...(item.visivel === false ? { display: "none" } : {}),
+  } : null)
+  camposFrente = aplicarLayout(camposFrente, mapaFrente)
+  camposVerso = aplicarLayout(camposVerso, mapaVerso)
+  const posicaoFoto = caixaDe(mapaFrente.foto)
+  const posicaoQr = caixaDe(mapaVerso.qr)
 
   const corCobertura = tipo === "ciptea" ? "#074da2" : "#148c3c"
   const corLei = tipo === "ciptea" ? "#074da2" : "#0b6e2f"
@@ -379,6 +426,7 @@ function CarteirinhaPreview({
             mostrarMarcaDagua={marcaDagua}
             ajustavel={false}
             campos={camposFrente}
+            posicaoFoto={posicaoFoto}
             coberturas={coberturasFrente}
           />
           <CardFace
@@ -388,6 +436,7 @@ function CarteirinhaPreview({
             qrValue={qrValue}
             mostrarMarcaDagua={marcaDagua}
             campos={camposVerso}
+            posicaoQr={posicaoQr}
             coberturas={coberturasVerso}
           />
         </Box>
@@ -438,6 +487,7 @@ function CarteirinhaPreview({
               onAjusteFotoChange={onAjusteFotoChange}
               mostrarFoto
               campos={camposFrente}
+            posicaoFoto={posicaoFoto}
             coberturas={coberturasFrente}
               ariaHidden={ladoVisivel !== "frente"}
             />
@@ -447,6 +497,7 @@ function CarteirinhaPreview({
               alt="Verso da carteirinha"
               mostrarQrPendente
               campos={camposVerso}
+            posicaoQr={posicaoQr}
             coberturas={coberturasVerso}
               ariaHidden={ladoVisivel !== "verso"}
             />

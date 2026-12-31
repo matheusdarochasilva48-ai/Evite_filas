@@ -8,6 +8,7 @@ import {
   useArtesCarteirinha,
   validarArquivoArte,
 } from "../lib/arteCarteirinha"
+import EditorLayoutCarteirinha from "./EditorLayoutCarteirinha"
 
 // Seção da equipe: a prefeitura anexa a arte que ela já tem (frente e
 // verso de CIPTEA e Girassol). A arte anexada vale na prévia, no
@@ -179,6 +180,7 @@ function ArteCarteirinhaEquipe({ usuarioId }) {
                 )
               })}
             </Flex>
+            <EditorLayoutCarteirinha usuarioId={usuarioId} />
             {algumaArte && (
               <Button
                 variant="outline"
