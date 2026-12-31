@@ -1,6 +1,7 @@
 import { Box, Button, Image, Stack, Text } from "@chakra-ui/react"
 import { useRef, useState } from "react"
 import { QRCodeSVG } from "qrcode.react"
+import { useArtesCarteirinha } from "../lib/arteCarteirinha"
 import "./carteirinha-preview.css"
 
 function limitar(valor, minimo, maximo) {
@@ -128,7 +129,7 @@ function CardFace({
       aria-label={alt}
       aria-hidden={ariaHidden}
     >
-      <Image className="carteirinha-preview-art" src={src} alt={alt} draggable={false} />
+      <Image className="carteirinha-preview-art" src={src} alt={alt} draggable={false} crossOrigin="anonymous" />
       {mostrarFoto && (fotoSrc ? (
         <Box
           className="carteirinha-preview-photo-frame"
@@ -253,12 +254,17 @@ function CarteirinhaPreview({
   const [ladoVisivel, setLadoVisivel] = useState("frente")
   // Versão demonstrativa/genérica (31/12/2026): a arte original traz logo,
   // secretaria, assinatura e lei de um município específico embutidos na
-  // imagem. Coberturas com placeholders genéricos ficam SEMPRE visíveis
-  // (prévia, impressão e PDF), indicando onde cada prefeitura coloca os
-  // seus dados. previaSegura é aceito por compatibilidade e não muda nada.
+  // imagem. Coberturas com placeholders genéricos ficam visíveis (prévia,
+  // impressão e PDF), indicando onde cada prefeitura coloca os seus
+  // dados. Se a prefeitura anexou a arte dela na área da equipe, aquela
+  // face usa a arte anexada e sem coberturas. previaSegura é aceito por
+  // compatibilidade e não muda nada.
   void previaSegura
-  const frenteExibida = frenteSrc
-  const versoExibido = versoSrc
+  const artes = useArtesCarteirinha()
+  const arteFrente = artes[`${tipo}-frente`]
+  const arteVerso = artes[`${tipo}-verso`]
+  const frenteExibida = arteFrente?.url || frenteSrc
+  const versoExibido = arteVerso?.url || versoSrc
   const localNascimento = [dados.naturalidadeCidade, dados.naturalidadeUf]
     .filter(Boolean)
     .join(" - ") || "Naturalidade"
@@ -301,7 +307,7 @@ function CarteirinhaPreview({
     fonte: "clamp(7px, 4.4cqw, 13px)",
     posicao: { left: "0", top: "87.4%", width: "100%", height: "12.6%", background: "#ffeb00" },
   }
-  const coberturasFrente = tipo === "ciptea"
+  const coberturasFrenteGenerica = tipo === "ciptea"
     ? [
         {
           nome: "logo-prefeitura",
@@ -321,7 +327,7 @@ function CarteirinhaPreview({
         },
         coberturaLei,
       ]
-  const coberturasVerso = [
+  const coberturasVersoGenerica = [
     {
       nome: "logo-prefeitura",
       texto: "Aqui vai a logo da prefeitura",
@@ -351,6 +357,9 @@ function CarteirinhaPreview({
     },
     coberturaLei,
   ]
+
+  const coberturasFrente = arteFrente ? [] : coberturasFrenteGenerica
+  const coberturasVerso = arteVerso ? [] : coberturasVersoGenerica
 
   if (modoOficial) {
     const ajusteFinalFoto = ajusteFoto || { x: 50, y: 50, zoom: 1 }

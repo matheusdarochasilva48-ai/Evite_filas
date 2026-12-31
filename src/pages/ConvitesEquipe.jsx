@@ -6,6 +6,7 @@ import { getSupabaseClient } from "../lib/supabase"
 import { formatarTelefoneBrasil } from "../lib/telefone"
 import { POLOS_RETIRADA } from "../lib/polosRetirada"
 import { CONDICOES_GIRASSOL } from "../lib/condicoesGirassol"
+import ArteCarteirinhaEquipe from "../components/ArteCarteirinhaEquipe"
 
 const CIDS_CIPTEA = [
   { cid: "F84", descricao: "Transtornos globais do desenvolvimento" },
@@ -1126,6 +1127,8 @@ function ConvitesEquipe() {
           </Card.Root>
         )}
         {avisoNome && <Text color="green.700" role="status">{avisoNome}</Text>}
+
+        {!carregando && supabase && <ArteCarteirinhaEquipe usuarioId={usuarioId} />}
 
         {convite && (
           <Card.Root borderColor="blue.300" borderWidth="1px">
